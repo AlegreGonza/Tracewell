@@ -1,12 +1,12 @@
 import { useMemo } from 'react'
-import { type ColumnDef } from '@tanstack/react-table'
 import { type z } from 'zod'
+import { type ColumnDef } from '@tanstack/react-table'
 import { useHostsByMac } from '@/lib/api/queries'
 import { type macGroupSchema } from '@/lib/api/schemas'
 import { formatBytes } from '@/lib/format'
-import { QueryBoundary } from '@/components/query-boundary'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { QueryBoundary } from '@/components/query-boundary'
 import { DataGrid } from './data-grid'
 
 type MacGroup = z.infer<typeof macGroupSchema>
@@ -94,9 +94,9 @@ export function MacGroups({ onOpen }: { onOpen: (ip: string) => void }) {
       {(data) => (
         <div className='space-y-3'>
           <p className='text-sm text-muted-foreground'>
-            {data.total} MAC · {data.items.filter((g) => g.shared).length} con varias IP. Solo
-            equipos de tu red local: la MAC de un destino en internet es la de tu router, así que
-            no se muestra.
+            {data.total} MAC · {data.items.filter((g) => g.shared).length} con
+            varias IP. Solo equipos de tu red local: la MAC de un destino en
+            internet es la de tu router, así que no se muestra.
           </p>
           <DataGrid
             data={data.items}

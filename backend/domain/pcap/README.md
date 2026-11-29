@@ -50,7 +50,7 @@ se pueda leer y se marca la capa como incompleta.
 **`_ipv6_extensions`**: Salta cabeceras de extensión (salto a salto, enrutamiento, destino). (protocolo final o None, posición).
 
 
-**`dissect`**: Capas del paquete (Ethernet, IP, TCP/UDP/ICMP/ARP, datos) con el rango de bytes de cada campo. Nunca lanza: ante cualquier problema devuelve las capas que pudo leer.
+**`dissect`**: Capas del paquete (Ethernet, IP, TCP/UDP/ICMP/ARP, datos) con el rango de bytes de cada campo. Nunca lanza: ante cualquier problema devuelve las capas que pudo leer. Con otro `linktype`, la primera capa es «Enlace» (IP crudo no tiene).
 
 
 ### Notas del código
@@ -184,6 +184,8 @@ de a un paquete y la memoria se mantiene constante.
 **`get_packet`**: Devuelve el paquete número `index` (0 = el primero). Usa un índice disperso de posiciones en el archivo (una cada 4096 paquetes, ~8 B c/u): salta al punto de reanudación más cercano y lee a lo sumo 4096 paquetes. El índice se arma sobre la marcha (o durante `analyze`), se guarda para los últimos 4 archivos y se descarta si cambia el tamaño o la fecha del archivo. Un archivo truncado sigue sirviendo los paquetes anteriores al corte. IndexError si no existe.
 
 **`iter_indexed`**: Como `iter_packets` pero entrega `(índice, posición del siguiente paquete, Packet)` y puede arrancar en una posición guardada (los taps cuentan los bytes leídos). `iter_packets` es esta función sin los dos primeros datos.
+
+**`iter_span`**: `iter_indexed` acotado de `first` a `last` (None = hasta el final): salta al punto de reanudación guardado más cercano que no pase de `first`, descarta lo anterior (hasta 4095 paquetes) y deja de leer al entregar `last`. Con `pos` reanuda justo en `first`. Los índices siguen siendo los absolutos. Si el índice fue desalojado de la LRU, lee desde el inicio (y lo vuelve a armar), con el mismo resultado. Lo usan `get_packet` y la relectura de sesiones.
 
 
 ### Notas del código

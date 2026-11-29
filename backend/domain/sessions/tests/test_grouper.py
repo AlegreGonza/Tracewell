@@ -226,7 +226,7 @@ def test_protocolo_ip_desconocido_gre():
 
 # ---------- Errores esperados ----------
 
-@pytest.mark.parametrize("lt", [0, 101, 113, 127])
+@pytest.mark.parametrize("lt", [9, 105, 127, 147])
 def test_linktype_no_ethernet(lt):
     with pytest.raises(UnsupportedLinktype):
         group_packets([], linktype=lt)
@@ -234,7 +234,7 @@ def test_linktype_no_ethernet(lt):
 
 def test_linktype_invalido_es_valueerror():
     with pytest.raises(ValueError):
-        group_packets([], linktype=228)
+        group_packets([], linktype=105)
 
 
 def test_bytes_aleatorios_no_escapa_excepcion():

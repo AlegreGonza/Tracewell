@@ -1,7 +1,7 @@
-import { ListChecks } from 'lucide-react'
 import { type z } from 'zod'
 import { type iocStatusSchema } from '@/lib/api/schemas'
 import { Badge } from '@/components/ui/badge'
+import { EmptyState } from '@/components/empty-state'
 
 type Status = z.infer<typeof iocStatusSchema>
 
@@ -20,14 +20,10 @@ function Stat({ label, value }: { label: string; value: number }) {
 export function IocStatus({ status }: { status: Status }) {
   if (!status.loaded) {
     return (
-      <div className='flex flex-col items-center gap-2 rounded-lg border border-dashed p-8 text-center'>
-        <ListChecks className='size-8 text-muted-foreground' aria-hidden />
-        <p className='font-medium'>Sin lista cargada</p>
-        <p className='max-w-md text-sm text-muted-foreground'>
-          Cargá un archivo de indicadores para marcar los equipos, las alertas
-          y las sesiones de la captura que coinciden con ellos.
-        </p>
-      </div>
+      <EmptyState title='Sin lista cargada'>
+        Cargá un archivo de indicadores para marcar los equipos, las alertas y
+        las sesiones de la captura que coinciden con ellos.
+      </EmptyState>
     )
   }
   return (

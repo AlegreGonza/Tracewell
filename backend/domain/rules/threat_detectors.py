@@ -12,13 +12,14 @@ from typing import Any, Dict, List, Optional, Tuple, Type
 
 import dpkt
 
+from backend.domain.analysis.owners import is_documentation
 from backend.domain.analysis.tls import (
     ja4, parse_certificate, parse_certificates, parse_client_hello, parse_server_hello, sni_of,
 )
 from backend.domain.rules import engine as _engine
 from backend.domain.rules.engine import (
     Decoded, Detector, _entropy, _int_range, _LRU, _num_range, _port_list, _suffix_list,
-    is_pure_syn, split_registrable,
+    is_pure_syn, split_registrable, wants_tcp_data, wants_tcp_syn, wants_udp_data,
 )
 from backend.domain.rules.extra_detectors import _bool, _is_external, _ports_or_empty
 
@@ -42,7 +43,8 @@ def _is_internal(ip_text: str) -> bool:
         ip = ipaddress.ip_address(ip_text)
     except ValueError:
         return False
-    return ip.is_private and not (ip.is_loopback or ip.is_multicast or ip.is_unspecified)
+    return ip.is_private and not (
+        ip.is_loopback or ip.is_multicast or ip.is_unspecified or is_documentation(ip))
 
 
 # ------------------------------------------------------------------ DGA / NXDOMAIN
@@ -52,6 +54,8 @@ _VOWELS = frozenset("aeiou")
 
 class DgaNxdomainDetector(Detector):
     """Un cliente recibe muchas respuestas NXDOMAIN, y la mayoría con nombres que parecen aleatorios."""
+
+    wants = staticmethod(wants_udp_data)
 
     PARAMS = {
         "min_nxdomain": (_int_range(2, 100_000), 20),
@@ -177,6 +181,8 @@ def load_fingerprints(path: Path) -> Dict[str, Tuple[str, str]]:
 class Ja4BlocklistDetector(Detector):
     """ClientHello TLS cuya huella JA4 está en una lista de huellas asociadas a malware."""
 
+    wants = staticmethod(wants_tcp_data)
+
     PARAMS = {
         "fingerprints": (_ja4_list, []),
         # CSV editable (ver el README de `rules/`), relativo a la carpeta de la regla.
@@ -246,6 +252,8 @@ class Ja4BlocklistDetector(Detector):
 
 class TlsCertificateDetector(Detector):
     """Servidor TLS (≤ 1.2) que presenta un certificado autofirmado o vencido."""
+
+    wants = staticmethod(wants_tcp_data)
 
     PARAMS = {
         "flag_self_signed": (_bool, True),
@@ -371,6 +379,8 @@ def parse_http_request(payload: bytes) -> Optional[Dict[str, Any]]:
 class UserAgentDetector(Detector):
     """Peticiones HTTP con un User-Agent propio de herramientas, vacío o anormalmente corto."""
 
+    wants = staticmethod(wants_tcp_data)
+
     PARAMS = {
         "patterns": (_pattern_list, []),
         "flag_empty": (_bool, False),  # cabecera User-Agent presente pero vacía
@@ -416,6 +426,8 @@ class UserAgentDetector(Detector):
 
 class SmbRpcLateralDetector(Detector):
     """Un equipo interno abre conexiones SMB o RPC hacia muchos equipos internos distintos."""
+
+    wants = staticmethod(wants_tcp_syn)
 
     PARAMS = {
         "ports": (_port_list, [445, 135]),
@@ -463,6 +475,10 @@ _ECHO_TYPES = {1: (8, 0), 58: (128, 129)}  # protocolo -> (petición, respuesta)
 
 class IcmpTunnelDetector(Detector):
     """Ecos ICMP con carga útil grande o en volumen alto: posible túnel (ptunnel, icmpsh)."""
+
+    @staticmethod
+    def wants(proto: int, syn: bool, data: bool) -> bool:
+        return proto in _ECHO_TYPES
 
     PARAMS = {
         "min_payload_bytes": (_int_range(1, 65_535), 256),

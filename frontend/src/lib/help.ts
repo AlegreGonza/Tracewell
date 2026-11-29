@@ -71,7 +71,7 @@ export const HELP: Record<string, { title: string; text: string }> = {
   },
   attack: {
     title: 'Mapa MITRE ATT&CK',
-    text: 'MITRE ATT&CK es el «diccionario» de cómo atacan los delincuentes. Las columnas son las tácticas (el objetivo del atacante en cada etapa) que se pueden ver en el tráfico de red: reconocimiento, exploración, movimiento lateral, comando y control y exfiltración. Los casilleros son las técnicas concretas. Las que se iluminan son las que dispararon alertas en esta captura.',
+    text: 'MITRE ATT&CK es el «diccionario» de cómo atacan los delincuentes. Las columnas son las tácticas (el objetivo del atacante en cada etapa) que se pueden ver en el tráfico de red: reconocimiento, acceso inicial, acceso a credenciales, exploración, movimiento lateral, recolección, comando y control, exfiltración e impacto; si una alerta trae otra táctica o ninguna, se agrega una columna. Los casilleros son técnicas concretas. Los que dicen «! Activa», con borde grueso, dieron alertas; los de borde punteado tienen una regla cargada sin alertas. Al elegir uno se ve su detalle. No es el catálogo completo, y una columna vacía no prueba que esa etapa no haya ocurrido.',
   },
   rules: {
     title: 'Crear una alerta',
@@ -125,6 +125,78 @@ export const HELP: Record<string, { title: string; text: string }> = {
     title: 'Huella JA4',
     text: 'Un identificador del cliente TLS armado con su lista de cifrados y extensiones. Se lee en tres partes separadas por guion bajo: la primera resume la conexión (protocolo, versión, si pide un sitio por nombre, cuántos cifrados y extensiones, y el protocolo de aplicación), las otras dos son huellas de las listas. Sirve para reconocer QUÉ PROGRAMA habla aunque el contenido esté cifrado, y para comparar con huellas conocidas de malware.',
   },
+  geo: {
+    title: 'País y red (ASN)',
+    text: 'El ASN es el número de la red u organización que anuncia una dirección IP en Internet. El país y el ASN salen de la base local que cargaste, no de la captura. Son aproximados y pueden estar desactualizados. No dicen dónde está una persona ni quién usó la dirección: una VPN, un proxy o un servicio en la nube muestran su propio país. Un país no vuelve malicioso a un destino.',
+  },
+  quic: {
+    title: 'QUIC',
+    text: 'Un transporte cifrado sobre UDP, el que usa HTTP/3. El primer saludo del cliente se puede abrir con datos que viajan a la vista, así que a veces se lee el sitio pedido (SNI), el protocolo de aplicación (ALPN) y la huella JA4. El contenido que viene después va cifrado.',
+  },
+  doh: {
+    title: 'DNS sobre HTTPS (DoH)',
+    text: 'Consultas de nombres que viajan dentro de una conexión web. «Observado» quiere decir que la petición se leyó sin cifrar y declara un mensaje DNS. «Posible» es solo un indicio (por ejemplo, un servidor conocido que ofrece DoH): no confirma que se haya usado para DNS.',
+  },
+  analisis_destinos: {
+    title: 'Destinos externos',
+    text: 'Un destino externo es una dirección IP de fuera de la red local. «Enviado» es lo que salió desde la red hacia ese destino y «recibido», lo que volvió. Navegar suele recibir mucho más de lo que envía; una copia de seguridad o una videollamada envían mucho y son normales.',
+  },
+  analisis_puertos: {
+    title: 'Puertos y protocolos',
+    text: 'El puerto es el número que dice a qué servicio va una conexión. TCP abre una conexión y confirma lo que llega; UDP manda sin confirmar. El nombre del servicio (HTTPS, DNS…) es el uso habitual de ese número, no una comprobación de lo que viajó adentro.',
+  },
+  analisis_calor: {
+    title: 'Mapa de calor',
+    text: 'Cada fila es un equipo y cada columna, un tramo de tiempo igual. Cuanto más alta e intensa la marca, más sesiones de ese equipo empezaron en ese tramo. Un hueco es un tramo sin sesiones nuevas: una conversación abierta antes pudo seguir activa.',
+  },
+  analisis_sesiones: {
+    title: 'Duración y tamaño',
+    text: 'Una sesión es una conversación entre dos extremos. Su duración va del primer al último paquete visto y su tamaño son los bytes de ida y vuelta. Agruparlas en rangos muestra qué es lo habitual en esta captura y qué se sale de eso.',
+  },
+  triaje_puntaje: {
+    title: 'Puntaje para revisar',
+    text: 'Una suma de señales (alertas, indicadores cargados, envíos grandes hacia afuera y accesos remotos desde afuera) para decidir por dónde empezar. No mide la probabilidad de un ataque: una conversación con puntaje alto puede ser legítima, y una sin puntaje puede no serlo.',
+  },
+  triaje_lateral: {
+    title: 'Movimiento interno',
+    text: 'Conexiones TCP entre equipos de la red hacia puertos de administración: SMB (carpetas compartidas), RDP (escritorio remoto), WinRM (comandos remotos en Windows), SSH (consola remota) y LDAP (directorio de usuarios). El servicio se deduce del número de puerto. Un atacante puede usarlos para pasar de un equipo a otro, y la administración normal también.',
+  },
+  archivos_transferidos: {
+    title: 'Archivos transferidos',
+    text: 'FTP y SMB (carpetas compartidas de Windows) pueden mover archivos sin cifrar, y entonces se pueden volver a armar con los paquetes. El SHA-256 es la huella del contenido: dos archivos iguales tienen la misma. Solo aparece si se vio el archivo entero.',
+  },
+  red_mapa: {
+    title: 'Mapa de conversaciones',
+    text: 'Cada línea une los dos extremos de las conversaciones: quién las inició y con quién. Cuanto más gruesa, más bytes. El punto central solo ordena el dibujo: la captura no dice por qué router pasó cada paquete ni qué clase de equipo es cada IP.',
+  },
+  red_sankey: {
+    title: 'Diagrama de Sankey',
+    text: 'Bandas que se leen de izquierda a derecha: quién inició, qué servicio usó y contra qué destino. El ancho es proporcional a los bytes de ida y vuelta. El nombre del servicio sale del número de puerto.',
+  },
+  red_cuerdas: {
+    title: 'Diagrama de cuerdas',
+    text: 'En el borde del círculo están los equipos que iniciaron conversaciones y los servicios. Cada cinta une un equipo con un servicio y su ancho es proporcional a los bytes de ida y vuelta.',
+  },
+  red_tendencias: {
+    title: 'Series de tráfico',
+    text: 'La captura se corta en tramos iguales. Los bytes de cada conversación se reparten por igual entre los tramos que duró: es una aproximación, no el momento exacto en que viajó cada paquete.',
+  },
+  red_dispersion: {
+    title: 'Dispersión',
+    text: 'Cada marca es una sesión, ubicada según cuánto duró y cuántos bytes movió. Las dos escalas son logarítmicas: la misma distancia multiplica el valor en vez de sumarlo, así entran juntas sesiones diminutas y enormes.',
+  },
+  red_rankings: {
+    title: 'Rankings de tráfico',
+    text: 'El tráfico de un equipo suma los bytes de las conversaciones en las que participó. En el mapa de árbol, el área de cada bloque es proporcional a los bytes entre quien inició y el destino.',
+  },
+  red_cifrado: {
+    title: 'Cifrado según el puerto',
+    text: 'Tracewell estima si un servicio suele ir cifrado mirando el número de puerto (por ejemplo, 443 es HTTPS). No revisa el contenido: un programa puede mandar texto sin cifrar por el 443 o cifrar por cualquier otro puerto.',
+  },
+  red_reparto: {
+    title: 'Reparto del tráfico',
+    text: 'Cada porción es una parte de los bytes de la captura según el análisis. «Resto no detallado» son las conversaciones que no entraron en la lista de las de más tráfico: se cuentan, pero sin desglose.',
+  },
   pcap: {
     title: 'Descargar .pcap',
     text: 'Guarda SOLO los paquetes de esta sesión como un archivo nuevo, para abrirlo en Wireshark o adjuntarlo a un ticket sin arrastrar toda la captura.',
@@ -133,6 +205,18 @@ export const HELP: Record<string, { title: string; text: string }> = {
 
 // Glosario: palabras que asustan, explicadas sin vueltas.
 export const GLOSSARY: ReadonlyArray<readonly [string, string]> = [
+  [
+    'ASN',
+    'Número de la red u organización que anuncia un grupo de direcciones IP en Internet. No identifica a una persona.',
+  ],
+  [
+    'QUIC',
+    'Transporte cifrado sobre UDP que usa HTTP/3. De él suele verse poco más que el saludo inicial.',
+  ],
+  [
+    'DoH',
+    'DNS sobre HTTPS: consultas de nombres dentro de una conexión web. Si va cifrada, la captura no permite confirmarlo.',
+  ],
   [
     'Paquete',
     'Un «sobre» de datos que viaja por la red. Una página web se reparte en muchos paquetes.',

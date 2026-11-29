@@ -105,3 +105,43 @@ cuando se puede). Las rutas solo traducen HTTP <-> estas funciones.
 
 **`_matched_ips`**: IP de las sesiones que coinciden con la lista. Cada IP distinta se compara UNA vez: con miles de sesiones repiten las mismas pocas IP.
 
+## enrichment.py
+
+Base de ASN/país en `_State.ipdb`, una tupla (base, nombre) que se reemplaza entera. `ipdb_busy` sin espera hace
+que una carga o un borrado simultáneos respondan 409. `add_geo` solo agrega la clave si la base cubre esa IP.
+
+## insights.py: beaconing
+
+**`_beacon`**: Busca la alerta por su `id` (posición en `analysis.alerts`) y traduce los errores del dominio:
+`NoConversations` a 404 y `UnusableAlert` a 422.
+
+## jobs.py
+
+Controlador de «jobs»: un hilo propio analiza y publica. Hay un solo trabajo (`_State.job`): corriendo o el último.
+
+- **Atomicidad:** `AnalyzeJob.state` solo cambia con `_State.lock` tomado. El hilo publica (`swap_analysis` + `done`)
+  con ese mismo lock y solo si sigue `running`; así cancelar y publicar nunca se cruzan.
+- **Cancelar:** `analyze` llama a `job.progress` cada `PROGRESS_EVERY` paquetes; si el trabajo ya no está `running`
+  lanza `_Cancelled` y se sueltan sesiones y detectores. No se guarda la excepción (retendría esa memoria).
+- **Turnos:** cada carga toma un número de `_State.turns` al pedirse. `set_analysis(turn=...)` solo cancela trabajos
+  anteriores a ese turno: detener una captura grande no cancela un archivo abierto después. Sin `turn`, y en
+  `clear_analysis`, cancela siempre.
+- **Gana lo pedido más tarde:** `_State.applied_turn` guarda el turno del último cambio aplicado (carga o cierre).
+  Un resultado anterior se descarta sin tocar análisis ni notas: la carga sincrónica y `/live/stop` dan **409**
+  y un trabajo queda `cancelled`. Una carga nueva que falla no descarta la anterior. En vivo no se guarda
+  `live_result`: repetir `/live/stop` es un pedido nuevo que vuelve a analizar, ya sin la columna Proceso.
+- **Fase final:** el último aviso de `analyze` sale con el análisis ya armado y el hilo vuelve a mirar antes de
+  `summary`, así un trabajo cancelado no sigue de largo. Una etapa ya empezada termina (con 500 000 sesiones: índice
+  de ids 0,08 s, resumen 0,25 s); por eso no hay cortes dentro de cada una.
+
+## triage.py: puntaje
+
+**`_triage_ranking`**: Junta sesiones, alertas, reglas y coincidencias de IOC del análisis actual y las ordena
+con `rank_conversations`.
+
+## artifacts.py
+
+Caché de una sola captura para `/api/artifacts`: clave (análisis, `file_signature`). Un lock deja correr un solo
+escaneo a la vez. Una referencia débil al análisis suelta el contenido apenas la captura se cierra o se reemplaza,
+sin tocar `state.py` ni `Analysis`. Si el análisis cambia durante el escaneo, este se corta, no se guarda y la
+respuesta es `409`.

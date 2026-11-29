@@ -1,15 +1,7 @@
 import { useState } from 'react'
-import { FolderOpen, Loader2, Trash2, Upload } from 'lucide-react'
-import { toast } from 'sonner'
-import { errorMessage } from '@/lib/api/errors'
+import { Trash2 } from 'lucide-react'
 import { useClearIocs, useLoadIocs } from '@/lib/api/mutations'
 import { useIocs } from '@/lib/api/queries'
-import { ConfirmDialog } from '@/components/confirm-dialog'
-import { Page } from '@/components/page'
-import { useNativePicker } from '@/hooks/use-native-picker'
-import { QueryBoundary } from '@/components/query-boundary'
-import { CardSkeleton } from '@/components/skeletons'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -18,9 +10,15 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Page } from '@/components/page'
+import { QueryBoundary } from '@/components/query-boundary'
+import { SectionNav } from '@/components/section-nav'
+import { CardSkeleton } from '@/components/skeletons'
+import { DerivedIndicators } from './components/derived-table'
 import { IocStatus } from './components/ioc-status'
+import { IpDatabaseCard } from './components/ip-database-card'
+import { LocalFileForm } from './components/local-file-form'
 
 const FORMATS = [
   ['Texto', 'Un indicador por línea (IP, red CIDR o dominio).'],
@@ -33,36 +31,24 @@ export function Indicadores() {
   const iocs = useIocs()
   const load = useLoadIocs()
   const clear = useClearIocs()
-  const [path, setPath] = useState('')
   const [confirming, setConfirming] = useState(false)
-  const pickFile = useNativePicker()
-
-  async function browse() {
-    if (!pickFile) return
-    try {
-      const picked = await pickFile()
-      if (typeof picked === 'string' && picked) {
-        setPath(picked)
-        load.mutate(picked, { onSuccess: () => setPath('') })
-      }
-    } catch (e) {
-      toast.error(errorMessage(e) || 'No se pudo abrir el selector de archivos.')
-    }
-  }
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault()
-    const value = path.trim()
-    if (!value) return
-    load.mutate(value, { onSuccess: () => setPath('') })
-  }
 
   return (
     <Page
       title='Indicadores (IOC)'
       description='Lista de indicadores de compromiso contra la captura.'
     >
+      <SectionNav />
       <div className='space-y-6'>
+        <Card>
+          <CardHeader>
+            <CardTitle>Indicadores sacados de las alertas</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <DerivedIndicators />
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <CardTitle>Cargar una lista</CardTitle>
@@ -81,44 +67,15 @@ export function Indicadores() {
                 </li>
               ))}
             </ul>
-            <form onSubmit={submit} className='flex flex-wrap items-end gap-2'>
-              <div className='min-w-64 flex-1 space-y-1.5'>
-                <Label htmlFor='ioc-path'>Ruta del archivo de indicadores</Label>
-                <Input
-                  id='ioc-path'
-                  value={path}
-                  onChange={(e) => setPath(e.target.value)}
-                  placeholder='C:\Users\usuario\Descargas\indicadores.txt'
-                  disabled={load.isPending}
-                  autoComplete='off'
-                  spellCheck={false}
-                />
-              </div>
-              <Button type='submit' disabled={load.isPending || !path.trim()}>
-                {load.isPending ? (
-                  <Loader2 className='animate-spin' aria-hidden />
-                ) : (
-                  <Upload aria-hidden />
-                )}
-                Cargar lista
-              </Button>
-              {pickFile && (
-                <Button
-                  type='button'
-                  variant='outline'
-                  onClick={() => void browse()}
-                  disabled={load.isPending}
-                >
-                  <FolderOpen aria-hidden /> Examinar…
-                </Button>
-              )}
-            </form>
-            {load.isError && (
-              <Alert variant='destructive' role='alert'>
-                <AlertTitle>No se pudo cargar la lista</AlertTitle>
-                <AlertDescription>{errorMessage(load.error)}</AlertDescription>
-              </Alert>
-            )}
+            <LocalFileForm
+              id='ioc-path'
+              label='Ruta del archivo de indicadores'
+              placeholder='C:\Users\usuario\Descargas\indicadores.txt'
+              submitLabel='Cargar lista'
+              errorTitle='No se pudo cargar la lista'
+              browseName='Examinar… lista de indicadores'
+              load={load}
+            />
           </CardContent>
         </Card>
 
@@ -146,6 +103,8 @@ export function Indicadores() {
             </QueryBoundary>
           </CardContent>
         </Card>
+
+        <IpDatabaseCard />
       </div>
 
       <ConfirmDialog

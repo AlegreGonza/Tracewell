@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
-import { ExportMenu } from '@/features/exportar'
 import { Separator } from '@/components/ui/separator'
 import { SidebarTrigger } from '@/components/ui/sidebar'
+import { ExportMenu } from '@/features/exportar'
 
 type HeaderProps = React.HTMLAttributes<HTMLElement> & {
   fixed?: boolean

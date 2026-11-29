@@ -1,41 +1,63 @@
 // Hooks de useMutation: acciones que cambian algo y pruebas de red que se piden con un botón.
 // - Cargar/cerrar una captura actualiza el contexto de captura (cambia `generation`).
 // - El resto invalida lo afectado. Los errores salen como toast desde el MutationCache.
+import { useCallback } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useCapture } from '@/context/capture-provider'
-import { api, type LiveStartBody, type NoteBody, type RuleBody } from './client'
+import {
+  api,
+  ApiError,
+  type LiveStartBody,
+  type NoteBody,
+  type RuleBody,
+} from './client'
 import { captureKey, keys } from './queries'
 
 /** Quita del caché todo lo de la captura anterior (la clave cambia con `generation`). */
-function useDropCaptureData() {
+export function useDropCaptureData() {
   const qc = useQueryClient()
-  return () => {
+  return useCallback(() => {
     qc.removeQueries({ queryKey: ['capture'] })
     qc.removeQueries({ queryKey: keys.live })
+  }, [qc])
+}
+
+/** Vuelve a leer qué análisis tiene el backend (cuando una carga quedó reemplazada). */
+export function useSyncCapture() {
+  const { setCapture, clearCapture } = useCapture()
+  const drop = useDropCaptureData()
+  return useCallback(async () => {
+    try {
+      const capture = await api.capture()
+      drop()
+      setCapture(capture)
+    } catch (e) {
+      // 409 = ya no hay ninguna; con otro fallo se conserva lo que se ve
+      if (e instanceof ApiError && e.isNoCapture) {
+        drop()
+        clearCapture()
+      }
+    }
+  }, [drop, setCapture, clearCapture])
+}
+
+function useSyncIfSuperseded() {
+  const sync = useSyncCapture()
+  return (error: unknown) => {
+    if (error instanceof ApiError && error.isSuperseded) void sync()
   }
 }
 
 /* ---------------------------- cargar / cerrar captura --------------------------- */
 
-/** POST /api/analyze: analiza un archivo .pcap/.pcapng (la ruta debe estar en carpetas permitidas). */
-export function useAnalyze() {
-  const { setCapture } = useCapture()
-  const drop = useDropCaptureData()
-  return useMutation({
-    mutationFn: (path: string) => api.analyze(path),
-    onSuccess: (capture) => {
-      drop()
-      setCapture(capture)
-    },
-  })
-}
-
 /** POST /api/demo: carga la captura de demostración. */
 export function useDemo() {
   const { setCapture } = useCapture()
   const drop = useDropCaptureData()
+  const onError = useSyncIfSuperseded()
   return useMutation({
     mutationFn: () => api.demo(),
+    onError,
     onSuccess: (capture) => {
       drop()
       setCapture(capture)
@@ -72,8 +94,10 @@ export function useLiveStop() {
   const { setCapture } = useCapture()
   const qc = useQueryClient()
   const drop = useDropCaptureData()
+  const onError = useSyncIfSuperseded()
   return useMutation({
     mutationFn: () => api.liveStop(),
+    onError,
     onSuccess: (capture) => {
       drop()
       setCapture(capture)
@@ -113,19 +137,19 @@ export function useSaveRule() {
   })
 }
 
-function useInvalidateIocs() {
+/** Para los archivos del usuario que marcan o completan datos de la captura. */
+function useInvalidateWithCapture(key: readonly string[]) {
   const qc = useQueryClient()
   const { generation } = useCapture()
   return async () => {
-    await qc.invalidateQueries({ queryKey: keys.iocs })
-    // Los IOC marcan equipos, alertas y sesiones de la captura cargada
+    await qc.invalidateQueries({ queryKey: key })
     await qc.invalidateQueries({ queryKey: captureKey(generation) })
   }
 }
 
 /** POST /api/iocs: carga una lista de indicadores de compromiso desde un archivo. */
 export function useLoadIocs() {
-  const refresh = useInvalidateIocs()
+  const refresh = useInvalidateWithCapture(keys.iocs)
   return useMutation({
     mutationFn: (path: string) => api.loadIocs(path),
     onSuccess: refresh,
@@ -134,8 +158,26 @@ export function useLoadIocs() {
 
 /** DELETE /api/iocs: descarta la lista de indicadores. */
 export function useClearIocs() {
-  const refresh = useInvalidateIocs()
+  const refresh = useInvalidateWithCapture(keys.iocs)
   return useMutation({ mutationFn: () => api.clearIocs(), onSuccess: refresh })
+}
+
+/** POST /api/ip-database: carga la base local de ASN y país desde un archivo. */
+export function useLoadIpDatabase() {
+  const refresh = useInvalidateWithCapture(keys.ipDatabase)
+  return useMutation({
+    mutationFn: (path: string) => api.loadIpDatabase(path),
+    onSuccess: refresh,
+  })
+}
+
+/** DELETE /api/ip-database: descarta la base. */
+export function useClearIpDatabase() {
+  const refresh = useInvalidateWithCapture(keys.ipDatabase)
+  return useMutation({
+    mutationFn: () => api.clearIpDatabase(),
+    onSuccess: refresh,
+  })
 }
 
 /* --------------------------------- descargas ---------------------------------- */

@@ -14,14 +14,18 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppCapturasIndexRouteImport } from './routes/_app/capturas/index'
 import { Route as AppSoporteIndexRouteImport } from './routes/_app/soporte/index'
 import { Route as AppCapturasAlertasIndexRouteImport } from './routes/_app/capturas/alertas/index'
+import { Route as AppCapturasAnalisisIndexRouteImport } from './routes/_app/capturas/analisis/index'
+import { Route as AppCapturasArchivosIndexRouteImport } from './routes/_app/capturas/archivos/index'
 import { Route as AppCapturasCronologiaIndexRouteImport } from './routes/_app/capturas/cronologia/index'
 import { Route as AppCapturasEquiposIndexRouteImport } from './routes/_app/capturas/equipos/index'
 import { Route as AppCapturasIndicadoresIndexRouteImport } from './routes/_app/capturas/indicadores/index'
 import { Route as AppCapturasPanoramaIndexRouteImport } from './routes/_app/capturas/panorama/index'
+import { Route as AppCapturasRedIndexRouteImport } from './routes/_app/capturas/red/index'
 import { Route as AppCapturasReglasIndexRouteImport } from './routes/_app/capturas/reglas/index'
 import { Route as AppCapturasRemotoIndexRouteImport } from './routes/_app/capturas/remoto/index'
 import { Route as AppCapturasSesionesIndexRouteImport } from './routes/_app/capturas/sesiones/index'
 import { Route as AppCapturasTraficoIndexRouteImport } from './routes/_app/capturas/trafico/index'
+import { Route as AppCapturasTriajeIndexRouteImport } from './routes/_app/capturas/triaje/index'
 import { Route as AppSoporteRedIndexRouteImport } from './routes/_app/soporte/red/index'
 import { Route as AppSoporteSistemaIndexRouteImport } from './routes/_app/soporte/sistema/index'
 import { Route as AppSoporteRedSeccionIndexRouteImport } from './routes/_app/soporte/red/$seccion/index'
@@ -51,6 +55,18 @@ const AppCapturasAlertasIndexRoute = AppCapturasAlertasIndexRouteImport.update({
   path: '/capturas/alertas/',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppCapturasAnalisisIndexRoute =
+  AppCapturasAnalisisIndexRouteImport.update({
+    id: '/capturas/analisis/',
+    path: '/capturas/analisis/',
+    getParentRoute: () => AppRouteRoute,
+  } as any)
+const AppCapturasArchivosIndexRoute =
+  AppCapturasArchivosIndexRouteImport.update({
+    id: '/capturas/archivos/',
+    path: '/capturas/archivos/',
+    getParentRoute: () => AppRouteRoute,
+  } as any)
 const AppCapturasCronologiaIndexRoute =
   AppCapturasCronologiaIndexRouteImport.update({
     id: '/capturas/cronologia/',
@@ -74,6 +90,11 @@ const AppCapturasPanoramaIndexRoute =
     path: '/capturas/panorama/',
     getParentRoute: () => AppRouteRoute,
   } as any)
+const AppCapturasRedIndexRoute = AppCapturasRedIndexRouteImport.update({
+  id: '/capturas/red/',
+  path: '/capturas/red/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppCapturasReglasIndexRoute = AppCapturasReglasIndexRouteImport.update({
   id: '/capturas/reglas/',
   path: '/capturas/reglas/',
@@ -93,6 +114,11 @@ const AppCapturasSesionesIndexRoute =
 const AppCapturasTraficoIndexRoute = AppCapturasTraficoIndexRouteImport.update({
   id: '/capturas/trafico/',
   path: '/capturas/trafico/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppCapturasTriajeIndexRoute = AppCapturasTriajeIndexRouteImport.update({
+  id: '/capturas/triaje/',
+  path: '/capturas/triaje/',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppSoporteRedIndexRoute = AppSoporteRedIndexRouteImport.update({
@@ -123,14 +149,18 @@ export interface FileRoutesByFullPath {
   '/capturas/': typeof AppCapturasIndexRoute
   '/soporte/': typeof AppSoporteIndexRoute
   '/capturas/alertas/': typeof AppCapturasAlertasIndexRoute
+  '/capturas/analisis/': typeof AppCapturasAnalisisIndexRoute
+  '/capturas/archivos/': typeof AppCapturasArchivosIndexRoute
   '/capturas/cronologia/': typeof AppCapturasCronologiaIndexRoute
   '/capturas/equipos/': typeof AppCapturasEquiposIndexRoute
   '/capturas/indicadores/': typeof AppCapturasIndicadoresIndexRoute
   '/capturas/panorama/': typeof AppCapturasPanoramaIndexRoute
+  '/capturas/red/': typeof AppCapturasRedIndexRoute
   '/capturas/reglas/': typeof AppCapturasReglasIndexRoute
   '/capturas/remoto/': typeof AppCapturasRemotoIndexRoute
   '/capturas/sesiones/': typeof AppCapturasSesionesIndexRoute
   '/capturas/trafico/': typeof AppCapturasTraficoIndexRoute
+  '/capturas/triaje/': typeof AppCapturasTriajeIndexRoute
   '/soporte/red/': typeof AppSoporteRedIndexRoute
   '/soporte/sistema/': typeof AppSoporteSistemaIndexRoute
   '/soporte/red/$seccion/': typeof AppSoporteRedSeccionIndexRoute
@@ -141,14 +171,18 @@ export interface FileRoutesByTo {
   '/capturas': typeof AppCapturasIndexRoute
   '/soporte': typeof AppSoporteIndexRoute
   '/capturas/alertas': typeof AppCapturasAlertasIndexRoute
+  '/capturas/analisis': typeof AppCapturasAnalisisIndexRoute
+  '/capturas/archivos': typeof AppCapturasArchivosIndexRoute
   '/capturas/cronologia': typeof AppCapturasCronologiaIndexRoute
   '/capturas/equipos': typeof AppCapturasEquiposIndexRoute
   '/capturas/indicadores': typeof AppCapturasIndicadoresIndexRoute
   '/capturas/panorama': typeof AppCapturasPanoramaIndexRoute
+  '/capturas/red': typeof AppCapturasRedIndexRoute
   '/capturas/reglas': typeof AppCapturasReglasIndexRoute
   '/capturas/remoto': typeof AppCapturasRemotoIndexRoute
   '/capturas/sesiones': typeof AppCapturasSesionesIndexRoute
   '/capturas/trafico': typeof AppCapturasTraficoIndexRoute
+  '/capturas/triaje': typeof AppCapturasTriajeIndexRoute
   '/soporte/red': typeof AppSoporteRedIndexRoute
   '/soporte/sistema': typeof AppSoporteSistemaIndexRoute
   '/soporte/red/$seccion': typeof AppSoporteRedSeccionIndexRoute
@@ -161,14 +195,18 @@ export interface FileRoutesById {
   '/_app/capturas/': typeof AppCapturasIndexRoute
   '/_app/soporte/': typeof AppSoporteIndexRoute
   '/_app/capturas/alertas/': typeof AppCapturasAlertasIndexRoute
+  '/_app/capturas/analisis/': typeof AppCapturasAnalisisIndexRoute
+  '/_app/capturas/archivos/': typeof AppCapturasArchivosIndexRoute
   '/_app/capturas/cronologia/': typeof AppCapturasCronologiaIndexRoute
   '/_app/capturas/equipos/': typeof AppCapturasEquiposIndexRoute
   '/_app/capturas/indicadores/': typeof AppCapturasIndicadoresIndexRoute
   '/_app/capturas/panorama/': typeof AppCapturasPanoramaIndexRoute
+  '/_app/capturas/red/': typeof AppCapturasRedIndexRoute
   '/_app/capturas/reglas/': typeof AppCapturasReglasIndexRoute
   '/_app/capturas/remoto/': typeof AppCapturasRemotoIndexRoute
   '/_app/capturas/sesiones/': typeof AppCapturasSesionesIndexRoute
   '/_app/capturas/trafico/': typeof AppCapturasTraficoIndexRoute
+  '/_app/capturas/triaje/': typeof AppCapturasTriajeIndexRoute
   '/_app/soporte/red/': typeof AppSoporteRedIndexRoute
   '/_app/soporte/sistema/': typeof AppSoporteSistemaIndexRoute
   '/_app/soporte/red/$seccion/': typeof AppSoporteRedSeccionIndexRoute
@@ -181,14 +219,18 @@ export interface FileRouteTypes {
     | '/capturas/'
     | '/soporte/'
     | '/capturas/alertas/'
+    | '/capturas/analisis/'
+    | '/capturas/archivos/'
     | '/capturas/cronologia/'
     | '/capturas/equipos/'
     | '/capturas/indicadores/'
     | '/capturas/panorama/'
+    | '/capturas/red/'
     | '/capturas/reglas/'
     | '/capturas/remoto/'
     | '/capturas/sesiones/'
     | '/capturas/trafico/'
+    | '/capturas/triaje/'
     | '/soporte/red/'
     | '/soporte/sistema/'
     | '/soporte/red/$seccion/'
@@ -199,14 +241,18 @@ export interface FileRouteTypes {
     | '/capturas'
     | '/soporte'
     | '/capturas/alertas'
+    | '/capturas/analisis'
+    | '/capturas/archivos'
     | '/capturas/cronologia'
     | '/capturas/equipos'
     | '/capturas/indicadores'
     | '/capturas/panorama'
+    | '/capturas/red'
     | '/capturas/reglas'
     | '/capturas/remoto'
     | '/capturas/sesiones'
     | '/capturas/trafico'
+    | '/capturas/triaje'
     | '/soporte/red'
     | '/soporte/sistema'
     | '/soporte/red/$seccion'
@@ -218,14 +264,18 @@ export interface FileRouteTypes {
     | '/_app/capturas/'
     | '/_app/soporte/'
     | '/_app/capturas/alertas/'
+    | '/_app/capturas/analisis/'
+    | '/_app/capturas/archivos/'
     | '/_app/capturas/cronologia/'
     | '/_app/capturas/equipos/'
     | '/_app/capturas/indicadores/'
     | '/_app/capturas/panorama/'
+    | '/_app/capturas/red/'
     | '/_app/capturas/reglas/'
     | '/_app/capturas/remoto/'
     | '/_app/capturas/sesiones/'
     | '/_app/capturas/trafico/'
+    | '/_app/capturas/triaje/'
     | '/_app/soporte/red/'
     | '/_app/soporte/sistema/'
     | '/_app/soporte/red/$seccion/'
@@ -273,6 +323,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCapturasAlertasIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/capturas/analisis/': {
+      id: '/_app/capturas/analisis/'
+      path: '/capturas/analisis'
+      fullPath: '/capturas/analisis/'
+      preLoaderRoute: typeof AppCapturasAnalisisIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/capturas/archivos/': {
+      id: '/_app/capturas/archivos/'
+      path: '/capturas/archivos'
+      fullPath: '/capturas/archivos/'
+      preLoaderRoute: typeof AppCapturasArchivosIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/capturas/cronologia/': {
       id: '/_app/capturas/cronologia/'
       path: '/capturas/cronologia'
@@ -301,6 +365,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCapturasPanoramaIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/capturas/red/': {
+      id: '/_app/capturas/red/'
+      path: '/capturas/red'
+      fullPath: '/capturas/red/'
+      preLoaderRoute: typeof AppCapturasRedIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/capturas/reglas/': {
       id: '/_app/capturas/reglas/'
       path: '/capturas/reglas'
@@ -327,6 +398,13 @@ declare module '@tanstack/react-router' {
       path: '/capturas/trafico'
       fullPath: '/capturas/trafico/'
       preLoaderRoute: typeof AppCapturasTraficoIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/capturas/triaje/': {
+      id: '/_app/capturas/triaje/'
+      path: '/capturas/triaje'
+      fullPath: '/capturas/triaje/'
+      preLoaderRoute: typeof AppCapturasTriajeIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/soporte/red/': {
@@ -365,14 +443,18 @@ interface AppRouteRouteChildren {
   AppCapturasIndexRoute: typeof AppCapturasIndexRoute
   AppSoporteIndexRoute: typeof AppSoporteIndexRoute
   AppCapturasAlertasIndexRoute: typeof AppCapturasAlertasIndexRoute
+  AppCapturasAnalisisIndexRoute: typeof AppCapturasAnalisisIndexRoute
+  AppCapturasArchivosIndexRoute: typeof AppCapturasArchivosIndexRoute
   AppCapturasCronologiaIndexRoute: typeof AppCapturasCronologiaIndexRoute
   AppCapturasEquiposIndexRoute: typeof AppCapturasEquiposIndexRoute
   AppCapturasIndicadoresIndexRoute: typeof AppCapturasIndicadoresIndexRoute
   AppCapturasPanoramaIndexRoute: typeof AppCapturasPanoramaIndexRoute
+  AppCapturasRedIndexRoute: typeof AppCapturasRedIndexRoute
   AppCapturasReglasIndexRoute: typeof AppCapturasReglasIndexRoute
   AppCapturasRemotoIndexRoute: typeof AppCapturasRemotoIndexRoute
   AppCapturasSesionesIndexRoute: typeof AppCapturasSesionesIndexRoute
   AppCapturasTraficoIndexRoute: typeof AppCapturasTraficoIndexRoute
+  AppCapturasTriajeIndexRoute: typeof AppCapturasTriajeIndexRoute
   AppSoporteRedIndexRoute: typeof AppSoporteRedIndexRoute
   AppSoporteSistemaIndexRoute: typeof AppSoporteSistemaIndexRoute
   AppSoporteRedSeccionIndexRoute: typeof AppSoporteRedSeccionIndexRoute
@@ -384,14 +466,18 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppCapturasIndexRoute: AppCapturasIndexRoute,
   AppSoporteIndexRoute: AppSoporteIndexRoute,
   AppCapturasAlertasIndexRoute: AppCapturasAlertasIndexRoute,
+  AppCapturasAnalisisIndexRoute: AppCapturasAnalisisIndexRoute,
+  AppCapturasArchivosIndexRoute: AppCapturasArchivosIndexRoute,
   AppCapturasCronologiaIndexRoute: AppCapturasCronologiaIndexRoute,
   AppCapturasEquiposIndexRoute: AppCapturasEquiposIndexRoute,
   AppCapturasIndicadoresIndexRoute: AppCapturasIndicadoresIndexRoute,
   AppCapturasPanoramaIndexRoute: AppCapturasPanoramaIndexRoute,
+  AppCapturasRedIndexRoute: AppCapturasRedIndexRoute,
   AppCapturasReglasIndexRoute: AppCapturasReglasIndexRoute,
   AppCapturasRemotoIndexRoute: AppCapturasRemotoIndexRoute,
   AppCapturasSesionesIndexRoute: AppCapturasSesionesIndexRoute,
   AppCapturasTraficoIndexRoute: AppCapturasTraficoIndexRoute,
+  AppCapturasTriajeIndexRoute: AppCapturasTriajeIndexRoute,
   AppSoporteRedIndexRoute: AppSoporteRedIndexRoute,
   AppSoporteSistemaIndexRoute: AppSoporteSistemaIndexRoute,
   AppSoporteRedSeccionIndexRoute: AppSoporteRedSeccionIndexRoute,

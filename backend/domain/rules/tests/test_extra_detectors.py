@@ -59,7 +59,7 @@ def test_beaconing_regular_cada_30s_alerta(tmp_path):
     a = alerts[0]
     assert a.rule_id == "beaconing" and (a.src_ip, a.dst_ip) == ("10.0.0.1", PUB)
     assert a.first_ts == 0.0  # el primer instante de la serie
-    assert a.evidence == {"events": 8, "mean_interval_seconds": 30.0, "jitter": 0.0,
+    assert a.evidence == {"events": 10, "mean_interval_seconds": 30.0, "jitter": 0.0,
                           "destination_port": 8443, "protocol": "TCP"}
 
 
@@ -75,23 +75,23 @@ def test_beaconing_keepalive_de_1s_no_es_beacon(tmp_path):
 
 
 def test_beaconing_intervalo_justo_en_el_minimo(tmp_path):
-    assert len(run(tmp_path, "beaconing", beacon_syns([i * 5.0 for i in range(8)]))) == 1
-    assert run(tmp_path, "beaconing", beacon_syns([i * 4.9 for i in range(8)])) == []
+    assert len(run(tmp_path, "beaconing", beacon_syns([i * 5.0 for i in range(10)]))) == 1
+    assert run(tmp_path, "beaconing", beacon_syns([i * 4.9 for i in range(10)])) == []
 
 
 def test_beaconing_pocos_eventos_no_alerta(tmp_path):
-    assert run(tmp_path, "beaconing", beacon_syns([i * 30.0 for i in range(7)])) == []
+    assert run(tmp_path, "beaconing", beacon_syns([i * 30.0 for i in range(9)])) == []
 
 
 def test_beaconing_params_min_events_min_interval_max_jitter(tmp_path):
     pk = beacon_syns([i * 30.0 for i in range(5)])
-    assert run(tmp_path, "beaconing", pk) == []  # por defecto necesita 8
+    assert run(tmp_path, "beaconing", pk) == []  # por defecto necesita 10
     a = run(tmp_path, "beaconing", pk, {"min_events": 5})
     assert len(a) == 1 and a[0].evidence["events"] == 5
     fast = beacon_syns([i * 2.0 for i in range(10)])
     assert run(tmp_path, "beaconing", fast) == []
     assert len(run(tmp_path, "beaconing", fast, {"min_interval_seconds": 1})) == 1
-    wobbly = beacon_syns([0, 30, 62, 90, 121, 150, 181, 210, 242])
+    wobbly = beacon_syns([0, 30, 62, 90, 121, 150, 181, 210, 242, 270])
     assert run(tmp_path, "beaconing", wobbly, {"max_jitter": 0.0}) == []
     assert len(run(tmp_path, "beaconing", wobbly, {"max_jitter": 0.1})) == 1
 
@@ -110,7 +110,7 @@ def test_beaconing_ignore_ports_personalizado_y_vacio(tmp_path):
 
 
 def test_beaconing_udp_cuenta_y_marca_protocolo(tmp_path):
-    pk = [udp(i * 30.0, dst=PUB, dport=9999, payload=b"x") for i in range(9)]
+    pk = [udp(i * 30.0, dst=PUB, dport=9999, payload=b"x") for i in range(10)]
     a = run(tmp_path, "beaconing", pk)
     assert len(a) == 1 and a[0].evidence["protocol"] == "UDP" and a[0].evidence["destination_port"] == 9999
 
@@ -176,8 +176,15 @@ def test_beaconing_lru_de_alertadas_acotado():
 def test_beaconing_regularidad_directa():
     det = X.BeaconingDetector(make_rules_obj("beaconing"))
     assert det._regularity([0.0, 10.0, 20.0]) == (10.0, 0.0)
-    mean, jitter = det._regularity([0.0, 0.0, 0.0])
-    assert mean == 0.0 and jitter == float("inf")
+    median, jitter = det._regularity([0.0, 0.0, 0.0])
+    assert median == 0.0 and jitter == float("inf")
+
+
+def test_beaconing_un_intervalo_atrasado_no_rompe_la_regularidad(tmp_path):
+    times = [i * 60.0 + (60.0 if i >= 5 else 0.0) for i in range(12)]  # un hueco de 120 s
+    a = run(tmp_path, "beaconing", beacon_syns(times), {"min_events": 12})
+    assert len(a) == 1 and a[0].evidence["jitter"] == 0.0
+    assert a[0].evidence["mean_interval_seconds"] == 65.45  # la evidencia sigue siendo el promedio
 
 
 # ================================================================= syn_flood
@@ -572,7 +579,7 @@ def test_parametros_validos_extremos_se_aceptan(tmp_path):
 
 def test_defaults_de_los_detectores(tmp_path):
     p = {d: make_rules(tmp_path, d)[0].params for d in X.DETECTORS}
-    assert p["beaconing"] == {"min_events": 8, "min_interval_seconds": 5.0, "max_jitter": 0.15,
+    assert p["beaconing"] == {"min_events": 10, "min_interval_seconds": 5.0, "max_jitter": 0.20,
                               "ignore_ports": [53, 123, 5353, 137, 138, 1900, 67, 68], "max_pairs_per_port": 3}
     assert p["syn_flood"] == {"min_syns": 200, "window_seconds": 10.0, "min_pps": 50.0}
     assert p["suspicious_ports"] == {"ports": [4444, 31337, 1337, 12345, 54321], "min_hosts": 3}

@@ -16,7 +16,8 @@ import dpkt
 import yaml
 
 from backend.domain.pcap.reader import Packet
-from backend.domain.sessions.grouper import ETHERNET, UnsupportedLinktype, ip_layer
+from backend.domain.protocols.linklayer import link_view
+from backend.domain.sessions.grouper import ETHERNET, Flow, check_linktype, ip_layer
 
 logger = logging.getLogger("tracewell")
 
@@ -239,9 +240,12 @@ def _l4_fields(l4):
 
 
 def decode_layer(pkt: Packet, layer) -> Optional[Decoded]:
-    """TCP/UDP/ICMP de una capa IP ya leída (`ip_layer`), o None si no aplica o está dañado."""
+    """TCP/UDP/ICMP de una capa IP ya leída (`parse_ip`), o None si no aplica o está dañado."""
     if layer is None:
         return None
+    if type(layer) is Flow:
+        src, sport, dst, dport, proto = layer.ends
+        return Decoded(pkt.ts, src, dst, proto, sport, dport, layer.flags, layer.payload)
     ip, family = layer
     try:
         fields = _l4_fields(ip.data)
@@ -291,8 +295,30 @@ def is_pure_syn(d: Decoded) -> bool:
     return d.proto == 6 and bool(d.flags & TCP_SYN) and not d.flags & TCP_ACK
 
 
+# Qué paquetes mira un detector: (protocolo, TCP con bit SYN, con carga útil) -> bool.
+def wants_tcp_syn(proto: int, syn: bool, data: bool) -> bool:
+    return syn  # incluye SYN+ACK
+
+
+def wants_tcp_data(proto: int, syn: bool, data: bool) -> bool:
+    return proto == 6 and data
+
+
+def wants_udp_data(proto: int, syn: bool, data: bool) -> bool:
+    return proto == 17 and data
+
+
+def wants_syn_or_udp(proto: int, syn: bool, data: bool) -> bool:
+    return syn or proto == 17
+
+
 class Detector:
     PARAMS: Dict[str, Tuple[Callable[[Any], Any], Any]] = {}
+
+    @staticmethod
+    def wants(proto: int, syn: bool, data: bool) -> bool:
+        """False solo si `feed` ignora siempre esos paquetes; por defecto los recibe todos."""
+        return True
 
     def __init__(self, rule: Rule):
         self.rule = rule
@@ -315,6 +341,8 @@ class Detector:
 
 class PortScanDetector(Detector):
     """Una IP origen envía SYN a muchos puertos distintos de un mismo destino en poco tiempo."""
+
+    wants = staticmethod(wants_tcp_syn)
 
     PARAMS = {
         "min_ports": (_int_range(2, 65535), 15),
@@ -426,6 +454,8 @@ class FtpCleartextDetector(Detector):
     # `ports`: puertos de confianza; ahí un PASS suelto alerta. Fuera, exige USER antes.
     PARAMS = {"ports": (_port_list, [21])}
 
+    wants = staticmethod(wants_tcp_data)
+
     def __init__(self, rule):
         super().__init__(rule)
         self._users = _LRU()  # (origen, destino, puerto origen, puerto destino) -> usuario
@@ -515,6 +545,8 @@ _SRV_NAME = re.compile(r"_[a-z0-9-]+\._(?:tcp|udp|tls)\.", re.IGNORECASE)
 
 class DnsSuspiciousDetector(Detector):
     """Consultas DNS con nombres que parecen datos y no nombres humanos."""
+
+    wants = staticmethod(wants_udp_data)
 
     PARAMS = {
         "max_label_length": (_int_range(1, 63), 40),
@@ -812,16 +844,20 @@ class RuleRunner:
     """Pasa paquetes ya decodificados por los detectores (así comparte la pasada con otros)."""
 
     def __init__(self, rules: Iterable[Rule], linktype: int = ETHERNET):
-        if linktype != ETHERNET:
-            raise UnsupportedLinktype(f"linktype {linktype} no soportado (solo Ethernet = 1)")
+        check_linktype(linktype)
         self._detectors = [DETECTORS[r.detector](r) for r in rules]
+        self._routes: Dict[Tuple[int, bool, bool], List[Detector]] = {}
         self._alerts: List[Alert] = []
 
     def feed(self, d: Optional[Decoded]) -> None:
         """Alimenta los detectores con un paquete decodificado (None = no aplica)."""
         if d is None:
             return
-        for det in self._detectors:
+        kind = (d.proto, d.proto == 6 and bool(d.flags & TCP_SYN), bool(d.payload))
+        targets = self._routes.get(kind)
+        if targets is None:  # a lo sumo unas pocas combinaciones; se conserva el orden de las reglas
+            targets = self._routes[kind] = [det for det in self._detectors if det.wants(*kind)]
+        for det in targets:
             if not det.allow.allows(d):
                 self._alerts.extend(det.feed(d))
 
@@ -831,10 +867,10 @@ class RuleRunner:
 
 
 def evaluate(rules: Iterable[Rule], packets: Iterable[Packet], linktype: int = ETHERNET) -> List[Alert]:
-    """Pasa cada paquete por todos los detectores y devuelve las alertas ordenadas por tiempo."""
+    """Evalúa las reglas sobre los paquetes y devuelve las alertas ordenadas por tiempo."""
     runner = RuleRunner(rules, linktype)
     for pkt in packets:
-        runner.feed(_decode(pkt))
+        runner.feed(_decode(link_view(pkt, linktype)))
     return runner.alerts()
 
 

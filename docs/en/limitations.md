@@ -6,11 +6,12 @@
 
 These are deliberate MVP trade-offs.
 
-- **Large captures are slower than they could be.** Analysis runs at roughly 30,000 packets per second (a 1 GB file may take one to three minutes), because every packet is decoded twice (once for sessions, once for rules). Opening the packet list of a session in a file with hundreds of thousands of packets re-reads the whole file (about 6 seconds at 500,000 packets). Both would be fixed with a single decoding pass and an offset index; neither is planned for the MVP.
-- **Ethernet only** (link type 1). Packets from other link layers (for example loopback) are skipped during live capture, and files with other link types are rejected.
+- **Large captures are slower than they could be.** Analysis is a single streaming pass in pure Python, at roughly 25,000 to 30,000 packets per second on synthetic traffic (a 1 GB file may take a few minutes); progress is shown and the analysis can be cancelled. A position index lets Tracewell reopen a packet or a session without starting from the top of the file: it reads only from just before the session's first packet to its last one. A session that spans the whole capture (and the capture-wide HTTP search when its candidate sessions are spread out) still reads the whole file.
+- **Link types:** files can be Ethernet, raw IP, loopback or Linux cooked (SLL/SLL2); others (for example 802.11) are rejected. Tunnels are not decapsulated. **Live capture is Ethernet only**: packets from other link layers are skipped.
+- **Network paths** are rejected by looking at the path text. A symbolic link already present inside an allowed folder and pointing to a network share is followed before that check applies (creating one needs administrator rights or Developer Mode).
 - **pcapng does not expose the original packet size**, so snaplen truncation cannot be flagged for pcapng files.
 - **FTP detection** misses logins whose `USER`/`PASS` are split across several TCP segments.
-- **DNS detection** only inspects UDP port 53.
+- **DNS detection rules** only inspect UDP port 53. The DNS table and site names also read TCP port 53; a connection captured from the middle of a message is not recovered.
 - **Fixed thresholds** can produce false positives (for example CDN hostnames with long labels). For DNS, trusted domains can be skipped with the `ignore_suffixes` parameter in `rules/dns_suspicious.yaml` (exact domain or any subdomain; `elb.amazonaws.com` ships by default). Ignoring a domain also hides real abuse of it, so keep the list short.
 - **A single analysis at a time** (single-user desktop model).
 - **The desktop window has been validated on Windows** (WebView2) **and on Linux**. macOS uses another pywebview backend that has not been tried.
@@ -22,7 +23,9 @@ These are deliberate MVP trade-offs.
 - **Extracted files can be malware.** Only the SHA-256 and the real type are shown by default; downloading saves a `.bin` after a confirmation. Never open it.
 - **The explanations are orientative.** They describe what the capture shows; they do not prove intent.
 - **"Internal" means a private address.** Flow direction and host classification use Python's private-address check, so documentation ranges such as `203.0.113.0/24` count as internal. The real topology is not known.
+- **Which end is the server is inferred.** It is guessed from port numbers, whether a pure SYN was seen and, last, which end is outside your network; who sent the SYN is not stored (it is assumed to be the first sender). It can be backwards if a capture starts mid-connection, if a client's source port matches a well-known service port, or if a source port below 1024 targets a high port (e.g. a scan from port 53 to RDP). In some of these cases the Remote access row and the Sessions direction column can disagree.
 - **Host roles and MAC groups are hints.** A host that does not show a role may still have it outside the capture. The MAC is read from the first packet of each session and only kept for local-network hosts (a remote host's MAC is your router's). One MAC with several IPs may be one machine (IPv4 + IPv6) or a router/NAT/bridge; a device that rotates its MAC (privacy MAC) appears as several. MACs never go into the JSON export.
+- **The network traffic-over-time series is approximate.** `GET /api/network` spreads each session's bytes evenly between its first and last packet, so bursts are not shown. "Encrypted" there means a port that is conventionally encrypted; content is not checked.
 - **Remote-access signals are hints.** An RST can be a closed port or a normal cut, and repeated SYNs can be packet loss rather than brute force. Retries are counted per session (same 5-tuple); a brute force that opens a new source port each time shows as many sessions instead.
 - **No packaged executable.** Deployment is from source with the installer scripts. Installing Python (3.11+) is therefore required.
 

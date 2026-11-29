@@ -7,18 +7,23 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 
+from backend.domain.analysis.analytics import build_analytics
 from backend.domain.analysis.analyzer import packets_of_sessions
 from backend.domain.analysis.explain import explain_session
 from backend.domain.analysis.hosts import build_graph
 from backend.domain.analysis.http import http_body, http_exchanges
 from backend.domain.analysis.http_scan import scan_http
+from backend.domain.analysis.lateral import lateral_graph
+from backend.domain.analysis.network import build_network
 from backend.domain.analysis.stream import raw_directions
 from backend.domain.analysis.tls import analyze_tls, parse_client_hello
 from backend.domain.analysis.wireshark_filter import ip_filter
 
 from backend.controllers.analysis import _process_of
+from backend.controllers.enrichment import add_geo
 from backend.controllers.state import CtxDep, current
 from backend.controllers.insights import (  # noqa: F401  (los tests parchean estos nombres desde la ruta)
+    _beacon,
     _case_timeline,
     _hosts,
     _mac_groups,
@@ -35,7 +40,7 @@ router = APIRouter(prefix="/api")
 @router.get("/hosts")
 def hosts(ctx: CtxDep, limit: int = Query(50, ge=1, le=500)):
     _a, found = _hosts(ctx)
-    return {"total": len(found), "items": [asdict(h) for h in found[:limit]]}
+    return {"total": len(found), "items": [add_geo(ctx, asdict(h)) for h in found[:limit]]}
 
 
 @router.get("/hosts/by-mac")
@@ -69,6 +74,40 @@ def case_timeline(
 ):
     """Alertas, DNS sospechoso, sesiones marcadas e IOC en orden cronológico (opcional: solo los de una IP)."""
     return _case_timeline(ctx, host, limit)
+
+
+# ---------------------------------------------------------- movimiento lateral
+
+@router.get("/lateral")
+def lateral(ctx: CtxDep):
+    """Conexiones SMB, RDP, WinRM, SSH y LDAP entre equipos internos, en orden de primera observación."""
+    result = current(ctx).result
+    return lateral_graph(result.sessions, result.truncated)
+
+
+# ---------------------------------------------------------- análisis de datos
+
+@router.get("/analytics")
+def analytics(ctx: CtxDep):
+    """Agregados de la captura (destinos, puertos, actividad, duraciones, DNS y alertas)."""
+    result = build_analytics(current(ctx))
+    for row in result["destinations"]:
+        add_geo(ctx, row)
+    return result
+
+
+@router.get("/network")
+def network(ctx: CtxDep):
+    """Conexiones, serie de bytes y puntos por sesión para las pantallas gráficas."""
+    return build_network(current(ctx))
+
+
+# ------------------------------------------------------------------- beaconing
+
+@router.get("/alerts/{alert_id}/beacon")
+def beacon_of_alert(alert_id: int, ctx: CtxDep):
+    """Ritmo (tiempos, intervalos y umbrales) de las conversaciones de una alerta de beaconing."""
+    return _beacon(ctx, alert_id)
 
 
 # ------------------------------------------------------------------------ DNS

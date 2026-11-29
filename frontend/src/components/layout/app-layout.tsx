@@ -1,9 +1,11 @@
 import { Outlet } from '@tanstack/react-router'
 import { getCookie } from '@/lib/cookies'
 import { cn } from '@/lib/utils'
+import { AnalyzeJobProvider } from '@/context/analyze-job-provider'
 import { LayoutProvider } from '@/context/layout-provider'
 import { SearchProvider } from '@/context/search-provider'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
+import { AnalyzeProgress } from '@/components/analyze-progress'
 import { AppSidebar } from '@/components/layout/app-sidebar'
 import { SkipToMain } from '@/components/skip-to-main'
 
@@ -25,7 +27,10 @@ export function AppLayout({ children }: { children?: React.ReactNode }) {
               'peer-data-[variant=inset]:has-data-[layout=fixed]:h-[calc(100svh-(var(--spacing)*4))]'
             )}
           >
-            {children ?? <Outlet />}
+            <AnalyzeJobProvider>
+              <AnalyzeProgress />
+              {children ?? <Outlet />}
+            </AnalyzeJobProvider>
           </SidebarInset>
         </SidebarProvider>
       </LayoutProvider>

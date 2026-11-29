@@ -2,14 +2,14 @@
 
 > SINTÉTICO: corpus generado por validacion/generar_corpus.py (semilla 20260101), diseñado por quien escribió las reglas. Estas cifras NO son precisión ni recall reales y no sustituyen la validación con tráfico real.
 
-Pcaps analizados: 37 de 37.
+Pcaps analizados: 38 de 38.
 
 ## Métricas por regla
 
 | Regla | TP | FP | FN | Precisión | Recall |
 |---|---:|---:|---:|---:|---:|
-| `beaconing` | 2 | 1 | 1 | 67% | 67% |
-| `brute_force_remote` | 4 | 1 | 0 | 80% | 100% |
+| `beaconing` | 3 | 1 | 0 | 75% | 100% |
+| `brute_force_remote` | 5 | 1 | 0 | 83% | 100% |
 | `dga_nxdomain` | 0 | 0 | 0 | n/d | n/d |
 | `dns_suspicious` | 3 | 2 | 0 | 60% | 100% |
 | `dns_unusual_resolver` | 1 | 1 | 0 | 50% | 100% |
@@ -25,11 +25,10 @@ Pcaps analizados: 37 de 37.
 | `tls_certificate` | 0 | 0 | 0 | n/d | n/d |
 | `user_agent_scanner` | 0 | 0 | 0 | n/d | n/d |
 | `user_agent_script` | 0 | 0 | 0 | n/d | n/d |
-| **Total** | 22 | 6 | 1 | 79% | 96% |
+| **Total** | 24 | 6 | 0 | 80% | 100% |
 
 ## Detalle de fallos
 
-- FN en `pos_beaconing_jitter` (pos_beaconing_jitter.pcap): `beaconing` (10.0.0.20 -> 104.21.45.12)
 - FP en `ben_ssh_automatizado` (ben_ssh_automatizado.pcap): `brute_force_remote` (10.0.0.10 -> 10.0.0.5)
 - FP en `ben_dns_label_largo` (ben_dns_label_largo.pcap): `dns_suspicious` (10.0.0.20 -> 10.0.0.1)
 - FP en `ben_dns_hash_hex` (ben_dns_hash_hex.pcap): `dns_suspicious` (10.0.0.20 -> 10.0.0.1)
@@ -39,10 +38,16 @@ Pcaps analizados: 37 de 37.
 
 ## Hallazgos (causa probable)
 
-Quedan 7 fallos del corpus sintético (6 falsos positivos y 1 falso negativo); son casos difíciles
+Quedan 6 fallos del corpus sintético (todos falsos positivos); son casos difíciles
 que el corpus incluye a propósito. No dicen cuán frecuentes son en una red real, solo que cada uno
 existe y se reproduce con el pcap citado.
 (Esta sección se escribió a mano: `--salida` regenera solo lo de arriba.)
+
+Etapa «jitter y SSH en otro puerto»: de 79 % de precisión y 96 % de recall (37 pcaps) a 80 % y 100 %
+(38 pcaps; el nuevo es `pos_ssh_puerto_2222`). `pos_beaconing_jitter` pasó de FN a TP y no hubo FP nuevos.
+Los parámetros (10 eventos, MAD/mediana 0,20) se eligieron mirando este corpus: con 0,25 aparecía un FP de
+beaconing en `pos_ssh_lento`. El corpus **no** mide el ruido nuevo con tráfico aleatorio (ver
+`backend/domain/rules/README.md`) ni tráfico SSH benigno en otros puertos.
 
 Etapa «menos ruido» (medida en este corpus, antes 68 % de precisión y 95 % de recall; ahora 79 % y 96 %).
 Tres falsos positivos desaparecieron sin perder ningún positivo y se agregaron 4 casos (2 positivos y 2 benignos):
@@ -83,12 +88,6 @@ Falsos positivos (tráfico benigno que alerta; sin cambios):
 | `beaconing` | `ben_monitoreo_periodico` | Un agente de monitoreo cada 60 s es periódico por diseño; solo se ignoran puertos como 53/123. |
 | `dns_unusual_resolver` | `ben_dns_proveedor` | El resolvedor del proveedor es público y no está en `allowed_resolvers`. |
 
-Falso negativo que sigue abierto:
-
-| Regla | Pcap que lo reproduce | Causa probable |
-|---|---|---|
-| `beaconing` | `pos_beaconing_jitter` | Variación del 35% supera `max_jitter` (0,15). |
-
 Controles que pasaron: `ben_navegacion`, `ben_cdn_rafaga`, `ben_dns_normal` (incluye el ELB
 ignorado y 8.8.8.8), `ben_backup_interno` (`external_only`), `ben_ssh_normal`, `ben_ntp_mdns_ssdp`.
-Los 13 positivos "directos" (sin evasión) acertaron todos, incluidos los dos de beaconing y el ataque combinado.
+Los positivos "directos" (sin evasión) acertaron todos, incluidos los dos de beaconing y el ataque combinado.

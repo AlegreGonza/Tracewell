@@ -51,4 +51,4 @@ Un paquete son **cajas dentro de cajas**:
 - **No descifra HTTPS.** Con TLS se ven los metadatos (sitio pedido, huella JA4, tamaños, tiempos), no el contenido.
 - **No reemplaza a Wireshark** para análisis profundo de protocolos poco comunes.
 - **Las explicaciones son orientativas:** describen lo que se ve en la captura, no prueban intenciones. Un falso positivo es posible, y decidirlo es el trabajo del analista.
-- **Solo Ethernet**, y una captura iniciada a mitad de una conversación no muestra cómo empezó.
+- **No lee capturas Wi-Fi en modo monitor (802.11)**, y una captura iniciada a mitad de una conversación no muestra cómo empezó.

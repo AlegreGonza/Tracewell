@@ -292,16 +292,28 @@ def packet_index(path) -> _PacketIndex:
         return index
 
 
+def iter_span(path, first: int = 0, last: Optional[int] = None,
+              pos: Optional[int] = None) -> Iterator[Tuple[int, int, Packet]]:
+    """Como `iter_indexed`, pero solo de `first` a `last` (None = hasta el final)."""
+    positions = packet_index(path)
+    start_index, start_pos = first, pos  # `pos` conocida: es la del paquete `first`
+    if pos is None:
+        step = min(first // INDEX_STEP, len(positions.positions) - 1)
+        start_index, start_pos = step * INDEX_STEP, positions.positions[step]
+    for i, next_pos, pkt in iter_indexed(path, start_index, start_pos):
+        positions.note(i + 1, next_pos)  # el índice crece a medida que se recorre
+        if i >= first:
+            yield i, next_pos, pkt
+        if last is not None and i >= last:
+            return
+
+
 def get_packet(path, index: int) -> Packet:
     """Devuelve el paquete número `index` (0 = el primero)."""
     if isinstance(index, bool) or not isinstance(index, int) or index < 0:
         raise IndexError(f"índice de paquete inválido: {index!r}")
-    positions = packet_index(path)
-    start = min(index // INDEX_STEP, len(positions.positions) - 1)
-    for i, pos, pkt in iter_indexed(path, start * INDEX_STEP, positions.positions[start]):
-        if i == index:
-            return pkt
-        positions.note(i + 1, pos)  # el índice crece a medida que se recorre
+    for _, _, pkt in iter_span(path, index, index):
+        return pkt
     raise IndexError(f"el paquete {index} no existe en la captura")
 
 

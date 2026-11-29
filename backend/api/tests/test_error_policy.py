@@ -224,3 +224,22 @@ def test_arranque_normal_no_cierra_socket(monkeypatch, tmp_path):
             pass
     finally:
         h.stop()
+
+
+@pytest.mark.parametrize("metodo, url, cuerpo", [
+    ("POST", "/api/analyze", '{"path": "x@ud800"}'),
+    ("POST", "/api/download-ticket", '{"path": "x@ud800"}'),
+    ("PUT", "/api/sessions/0/note", '{"note": "x@ud800"}'),
+    ("POST", "/api/rules/preview", '{"name": "r", "port": 80, "description": "x@ud800"}'),
+    ("POST", "/api/rules", '{"name": "r", "port": NaN}'),
+    ("POST", "/api/rules/preview", '{"name": "r", "window_seconds": Infinity}'),
+    ("POST", "/api/live/start", '{"interface": "eth0", "max_seconds": -Infinity}'),
+])
+def test_cuerpo_invalido_que_no_se_puede_devolver_es_422_y_no_500(metodo, url, cuerpo):
+    cliente = TestClient(create_app(sampler_factory=None), raise_server_exceptions=False)
+
+    r = cliente.request(metodo, url, content=cuerpo.replace("@", chr(92)),
+                        headers={"content-type": "application/json"})
+
+    assert r.status_code == 422
+    assert r.json()["detail"][0]["msg"] and r.json()["detail"][0]["loc"][0] == "body"

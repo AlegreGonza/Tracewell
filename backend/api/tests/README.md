@@ -105,3 +105,32 @@ API de «Soporte de red → Red»: solo lectura; las funciones que salen a la re
 
 API de «Soporte de red → Sistema»: solo lectura, sin captura, con psutil falso (y un humo real al final).
 
+
+## test_token_todas_las_rutas.py
+
+Toda ruta de la API (con cada método) responde 401 sin token. La lista sale de `routing.iter_route_contexts(app.routes)`, la misma enumeración que usa el esquema de FastAPI: `app.routes` plano no sirve porque en FastAPI reciente trae routers incluidos, no `APIRoute`, y el test pasaría en vacío. Única excepción: el mount `frontend` (la interfaz estática), por diseño. Un test agrega una ruta sin dependencia para comprobar que el recorrido la detecta.
+
+## test_beacon_api.py
+
+`id` de las alertas (lista, filtro por severidad, cronología; ausente en el export JSON) y
+`GET /api/alerts/{id}/beacon`: contrato completo, 404, 409 y 422. Los casos sin conversaciones o con evidencia
+rota se simulan editando la evidencia del análisis cargado: una captura real no los produce.
+
+## test_analytics_api.py
+
+`GET /api/analytics`: 409 sin captura, 401 sin token y forma del contrato con la demo.
+
+## test_network_api.py
+
+`GET /api/network`: 409 sin captura, 401 sin token y forma del contrato con la demo, con los ids de Sesiones.
+
+## test_analyze_jobs_api.py
+
+Trabajo de análisis: contrato, avance, cancelación, 409, errores en el hilo, anterior intacto, «gana la última
+acción» y cierre. Sin esperas fijas: `Freno` envuelve `ctx.analyze` y detiene el hilo en un aviso de avance con
+eventos; `PROGRESS_EVERY` se baja a 4. Los fallos del hilo se inyectan en `ctx.analyze`.
+
+## test_triaje_api.py
+
+Filtro `from`/`to` (sessions, stats, export y pcap, con sus 422) y contratos de `/api/triage` y `/api/lateral`
+(409, 401, `limit`, IOC) sobre un pcap de tres paquetes armado en `tmp_path`.

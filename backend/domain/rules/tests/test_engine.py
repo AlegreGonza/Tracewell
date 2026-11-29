@@ -568,7 +568,7 @@ def test_evaluate_empty_rules():
 
 def test_evaluate_rejects_non_ethernet(mk):
     with pytest.raises(UnsupportedLinktype):
-        evaluate([mk("port_scan")], [], linktype=101)
+        evaluate([mk("port_scan")], [], linktype=105)
 
 
 def test_evaluate_accepts_generator(mk):

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { CheckCircle2, FlaskConical, Loader2, Save } from 'lucide-react'
-import { useForm, useWatch } from 'react-hook-form'
-import { useSaveRule } from '@/lib/api/mutations'
 import { errorMessage } from '@/lib/api/errors'
+import { useSaveRule } from '@/lib/api/mutations'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -240,14 +240,10 @@ export function RuleBuilder({ example }: Props) {
                 MITRE ATT&amp;CK (opcional)
               </legend>
               <div className='grid gap-4 sm:grid-cols-2'>
-                {select(
-                  'mitre_tactic',
-                  'Táctica',
-                  [
-                    { value: '', label: 'Por defecto (Reconnaissance)' },
-                    ...TACTICS.map((t) => ({ value: t, label: t })),
-                  ]
-                )}
+                {select('mitre_tactic', 'Táctica', [
+                  { value: '', label: 'Por defecto (Reconnaissance)' },
+                  ...TACTICS.map((t) => ({ value: t, label: t })),
+                ])}
                 {field('mitre_technique', 'ID de la técnica', {
                   placeholder: 'T1046',
                   autoComplete: 'off',

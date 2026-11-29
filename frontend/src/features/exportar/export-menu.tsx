@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { Download, FileJson, FileText, Loader2, Network } from 'lucide-react'
+import { toast } from 'sonner'
 import { api } from '@/lib/api/client'
 import { useDownloadUrl } from '@/lib/api/mutations'
 import { useCapture } from '@/context/capture-provider'
@@ -49,7 +49,7 @@ export function ExportMenu() {
           ) : (
             <Download aria-hidden />
           )}
-          Exportar
+          <span className='max-sm:sr-only'>Exportar</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='w-64'>

@@ -6,9 +6,15 @@ import { Button } from '@/components/ui/button'
 export function CopyFilterButton({
   filter,
   label = 'Copiar filtro Wireshark',
+  name,
+  visible = false,
 }: {
   filter: string
   label?: string
+  /** Nombre accesible, cuando el texto visible se repite en una tabla. */
+  name?: string
+  /** Muestra el filtro desde el principio. */
+  visible?: boolean
 }) {
   const [shown, setShown] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -25,17 +31,27 @@ export function CopyFilterButton({
 
   return (
     <div className='space-y-1.5'>
-      <Button type='button' variant='outline' size='sm' onClick={copy}>
+      <Button
+        type='button'
+        variant='outline'
+        size='sm'
+        aria-label={name}
+        onClick={copy}
+      >
         {copied ? <Check /> : <Copy />}
         {label}
       </Button>
+      {(visible || shown) && (
+        <code className='block rounded-md bg-muted p-2 font-mono text-xs break-all'>
+          {filter}
+        </code>
+      )}
       {shown && (
         <>
-          <code className='block rounded-md bg-muted p-2 font-mono text-xs break-all'>
-            {filter}
-          </code>
           <p role='status' className='text-xs text-muted-foreground'>
-            {copied ? 'Copiado' : 'No se pudo copiar solo: seleccionalo y copialo'}
+            {copied
+              ? 'Copiado'
+              : 'No se pudo copiar solo: seleccionalo y copialo'}
           </p>
         </>
       )}

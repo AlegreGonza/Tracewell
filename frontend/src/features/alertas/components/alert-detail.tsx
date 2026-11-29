@@ -1,10 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { ExternalLink } from 'lucide-react'
 import { type Alert } from '@/lib/api/schemas'
-import { useSessions } from '@/lib/api/queries'
 import { formatEndpoint, formatTime } from '@/lib/format'
-import { SeverityBadge } from '@/components/severity-badge'
-import { Skeleton } from '@/components/ui/skeleton'
 import {
   Sheet,
   SheetContent,
@@ -12,13 +9,26 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { Skeleton } from '@/components/ui/skeleton'
+import { SeverityBadge } from '@/components/severity-badge'
 import { techniqueUrl } from '../attack'
+import { AlertStory } from './alert-story'
+import { BeaconSection } from './beacon-section'
 import { CopyFilterButton } from './copy-filter-button'
 import { DownloadPcapButton } from './download-pcap-button'
+import { useRelatedSessions } from './related'
 
 const MAX_SESSIONS = 8
 
-function List({ title, items, ordered }: { title: string; items: string[]; ordered?: boolean }) {
+function List({
+  title,
+  items,
+  ordered,
+}: {
+  title: string
+  items: string[]
+  ordered?: boolean
+}) {
   if (items.length === 0) return null
   const Tag = ordered ? 'ol' : 'ul'
   return (
@@ -35,27 +45,28 @@ function List({ title, items, ordered }: { title: string; items: string[]; order
   )
 }
 
-/** Sesiones de la IP de origen que también tocan el destino de la alerta. */
 function RelatedSessions({ alert }: { alert: Alert }) {
   const src = alert.src_ip
-  const query = useSessions({ ip: src ?? undefined, limit: 200 }, { enabled: !!src })
+  const { related, isError } = useRelatedSessions(alert)
   if (!src) return null
   return (
     <section className='space-y-1.5' aria-labelledby='related-title'>
       <h3 id='related-title' className='text-sm font-semibold'>
         Sesiones relacionadas
       </h3>
-      {query.isError ? (
+      {isError ? (
         <p className='text-sm text-muted-foreground'>
           No se pudieron cargar las sesiones.
         </p>
-      ) : !query.data ? (
-        <Skeleton className='h-16 w-full' role='status' aria-label='Cargando sesiones' />
+      ) : !related ? (
+        <Skeleton
+          className='h-16 w-full'
+          role='status'
+          aria-label='Cargando sesiones'
+        />
       ) : (
         (() => {
-          const all = query.data.items.filter(
-            (s) => !alert.dst_ip || s.src_ip === alert.dst_ip || s.dst_ip === alert.dst_ip
-          )
+          const all = related.items
           const items = all.slice(0, MAX_SESSIONS)
           if (items.length === 0) {
             return (
@@ -130,12 +141,13 @@ export function AlertDetail({ alert, onClose }: AlertDetailProps) {
               </div>
               <SheetTitle>{alert.name}</SheetTitle>
               <SheetDescription>
-                {formatEndpoint(alert.src_ip)} → {formatEndpoint(alert.dst_ip)} ·{' '}
-                {formatTime(alert.first_ts)}
+                {formatEndpoint(alert.src_ip)} → {formatEndpoint(alert.dst_ip)}{' '}
+                · {formatTime(alert.first_ts)}
               </SheetDescription>
             </SheetHeader>
             <div className='space-y-4 px-4 pb-6'>
               <p className='text-sm'>{alert.description}</p>
+              <AlertStory key={`story-${alert.id}`} alert={alert} />
               {alert.mitre_technique && (
                 <p className='text-sm'>
                   <strong>MITRE ATT&amp;CK:</strong>{' '}
@@ -155,8 +167,15 @@ export function AlertDetail({ alert, onClose }: AlertDetailProps) {
               )}
               {alert.guide && (
                 <div className='space-y-3 rounded-lg border bg-muted/30 p-3'>
-                  <List title='Posibles falsos positivos' items={alert.guide.false_positives} />
-                  <List title='Cómo investigarla' items={alert.guide.investigation_steps} ordered />
+                  <List
+                    title='Posibles falsos positivos'
+                    items={alert.guide.false_positives}
+                  />
+                  <List
+                    title='Cómo investigarla'
+                    items={alert.guide.investigation_steps}
+                    ordered
+                  />
                   {alert.guide.wireshark_filter && (
                     <p className='text-sm'>
                       Filtro de Wireshark de la regla:{' '}
@@ -167,6 +186,7 @@ export function AlertDetail({ alert, onClose }: AlertDetailProps) {
                   )}
                 </div>
               )}
+              <BeaconSection key={alert.id} alert={alert} />
               <section className='space-y-1'>
                 <h3 className='text-sm font-semibold'>Evidencia</h3>
                 {/* Texto plano: la evidencia viene de tráfico que puede ser hostil, nunca se interpreta como HTML. */}

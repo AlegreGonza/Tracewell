@@ -17,7 +17,7 @@ from backend.domain.files import ANALYZE_EXTENSIONS, require_allowed_file
 from backend.domain.rules.engine import SEVERITIES
 from backend.domain.sessions.query import compute_stats, filter_sessions
 
-from backend.controllers.state import VERSION, CtxDep, clear_analysis, current, summary
+from backend.controllers.state import VERSION, Ctx, CtxDep, clear_analysis, current, summary
 from backend.controllers.analysis import (  # noqa: F401  (los tests parchean estos nombres desde la ruta)
     _add_processes,
     _add_triage,
@@ -36,24 +36,29 @@ class AnalyzeRequest(BaseModel):
 
 
 class Filters:
-    """Filtros opcionales protocol/ip/port, compartidos por sessions, stats y export."""
+    """Filtros opcionales protocol/ip/port/from/to, compartidos por sessions, stats, export y pcap."""
 
     def __init__(
         self,
         protocol: Optional[str] = None,
         ip: Optional[str] = None,
         port: Optional[int] = Query(None, ge=0, le=65535),
+        since: Annotated[Optional[float], Query(alias="from", description="epoch (s), inclusivo")] = None,
+        until: Annotated[Optional[float], Query(alias="to", description="epoch (s), exclusivo")] = None,
     ):
         self.protocol, self.ip, self.port = protocol, ip, port
+        self.since, self.until = since, until
 
     def given(self) -> dict:
         """Solo los filtros que el cliente mandó."""
-        pairs = (("protocol", self.protocol), ("ip", self.ip), ("port", self.port))
+        pairs = (("protocol", self.protocol), ("ip", self.ip), ("port", self.port),
+                 ("from", self.since), ("to", self.until))
         return {k: v for k, v in pairs if v is not None}
 
     def apply(self, a: Analysis):
         """Sesiones del análisis que cumplen los filtros."""
-        return filter_sessions(a.result.sessions, protocol=self.protocol, ip=self.ip, port=self.port)
+        return filter_sessions(a.result.sessions, protocol=self.protocol, ip=self.ip, port=self.port,
+                               since=self.since, until=self.until)
 
 
 class Page:
@@ -85,10 +90,14 @@ def health():
     return {"status": "ok", "version": VERSION}
 
 
+def allowed_capture(ctx: Ctx, raw: str) -> Path:
+    """Única validación de la ruta de una captura pedida por el cliente."""
+    return require_allowed_file(raw, ctx.allowed_dirs, "archivo .pcap/.pcapng", ANALYZE_EXTENSIONS, ctx.grants)
+
+
 @router.post("/analyze")
 def analyze_file(req: AnalyzeRequest, ctx: CtxDep):
-    path = require_allowed_file(req.path, ctx.allowed_dirs, "archivo .pcap/.pcapng", ANALYZE_EXTENSIONS, ctx.grants)
-    return _analyze_path(ctx, path)
+    return _analyze_path(ctx, allowed_capture(ctx, req.path))
 
 
 @router.post("/demo")
@@ -140,7 +149,9 @@ def alerts(ctx: CtxDep, severity: Optional[str] = None):
     a = current(ctx)
     if severity is not None and severity not in SEVERITIES:
         raise HTTPException(422, f"severity debe ser una de {list(SEVERITIES)}")
-    return [_alert_item(x, a.rules) for x in a.alerts if severity is None or x.severity == severity]
+    # id = posición en el análisis: se numera antes de filtrar
+    return [{"id": i, **_alert_item(x, a.rules)} for i, x in enumerate(a.alerts)
+            if severity is None or x.severity == severity]
 
 
 @router.get("/sessions/{session_id}/packets")
@@ -176,7 +187,7 @@ def one_packet(index: int, ctx: CtxDep):
 
 def _pcap_response(a: Analysis, sessions, filename: str) -> Response:
     """Descarga de un .pcap con los paquetes de `sessions`. 404 si no hay ninguno."""
-    pcap = build_pcap(packets_of_sessions(a, sessions), linktype=a.info.linktype)
+    pcap = build_pcap(packets_of_sessions(a, sessions, raw=True), linktype=a.info.linktype)
     if pcap.packets == 0:
         raise HTTPException(404, "no hay paquetes que exportar")
     headers = {"Content-Disposition": f'attachment; filename="{filename}"'}

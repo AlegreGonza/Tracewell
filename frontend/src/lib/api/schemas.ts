@@ -51,6 +51,60 @@ export type Capture = z.infer<typeof captureSchema>
 
 export const clearedSchema = obj({ cleared: z.boolean() })
 
+/** POST /api/analyze/jobs: el archivo se analiza en segundo plano. */
+export const analyzeJobStartedSchema = obj({ job_id: z.string() })
+
+/** GET y DELETE /api/analyze/jobs/{id}: avance y resultado. */
+export const analyzeJobSchema = obj({
+  job_id: z.string(),
+  state: z.enum(['running', 'done', 'error', 'cancelled']),
+  packets: z.number(),
+  bytes_read: z.number(),
+  total_bytes: z.number(),
+  error: z.string().nullable(),
+  summary: captureSchema.nullable(),
+})
+export type AnalyzeJob = z.infer<typeof analyzeJobSchema>
+
+/* ------------------------------ datos agregados ----------------------------- */
+
+/** ASN y país según la base local; la clave solo viene si hay datos de esa IP. */
+export const geoSchema = obj({
+  asn: z.number().nullable(),
+  country: z.string().nullable(),
+  org: z.string().nullable(),
+})
+export type Geo = z.infer<typeof geoSchema>
+
+/** GET, POST y DELETE /api/ip-database. */
+export const ipDatabaseSchema = obj({
+  loaded: z.boolean(),
+  source: z.string().nullable(),
+  ranges: z.number(),
+  fields: z.array(z.string()),
+  attribution: obj({
+    text: z.string(),
+    url: z.url({ protocol: /^https?$/ }),
+  }).nullable(),
+})
+export type IpDatabase = z.infer<typeof ipDatabaseSchema>
+
+export const quicSchema = obj({
+  version: z.enum(['1', '2']),
+  status: z.enum(['ok', 'sin_criptografia']),
+  sni: z.string().nullable(),
+  alpn: z.string().nullable(),
+  ja4: z.string().nullable(),
+})
+export type Quic = z.infer<typeof quicSchema>
+
+/** Indicio de DNS sobre HTTPS: solo «observado» se leyó en claro. */
+export const dohSchema = obj({
+  level: z.enum(['observado', 'posible']),
+  reason: z.string(),
+})
+export type Doh = z.infer<typeof dohSchema>
+
 /* --------------------------------- sesiones --------------------------------- */
 
 export const sessionSchema = obj({
@@ -70,6 +124,10 @@ export const sessionSchema = obj({
   note: nullishStr,
   reviewed: z.boolean().nullish(),
   process: obj({ pid: z.number().nullish(), name: nullishStr }).nullish(),
+  src_geo: geoSchema.optional(),
+  dst_geo: geoSchema.optional(),
+  quic: quicSchema.optional(),
+  doh: dohSchema.optional(),
 })
 export type Session = z.infer<typeof sessionSchema>
 
@@ -87,6 +145,165 @@ export const timelineSchema = obj({
 })
 export type Timeline = z.infer<typeof timelineSchema>
 
+const countBucketSchema = obj({ label: z.string(), count: z.number() })
+
+export const analyticsSchema = obj({
+  sessions_total: z.number(),
+  truncated: z.boolean(),
+  destinations: z.array(
+    obj({
+      ip: z.string(),
+      sent: z.number(),
+      received: z.number(),
+      sessions: z.number(),
+      geo: geoSchema.optional(),
+    })
+  ),
+  ports: z.array(
+    obj({
+      protocol: z.enum(['TCP', 'UDP']),
+      port: z.number(),
+      sessions: z.number(),
+      bytes: z.number(),
+      service: z.string().nullable(),
+    })
+  ),
+  heatmap: obj({
+    start: z.number().nullable(),
+    bin_seconds: z.number(),
+    // Con este número se arman los tramos: se acota antes de usarlo.
+    bins: z.number().int().min(0).max(48),
+    hosts: z.array(obj({ ip: z.string(), values: z.array(z.number()) })),
+  }),
+  durations: z.array(countBucketSchema),
+  sizes: z.array(countBucketSchema),
+  dns_domains: z.array(obj({ name: z.string(), queries: z.number() })),
+  alerts: obj({
+    start: z.number().nullable(),
+    bin_seconds: z.number(),
+    items: z
+      .array(obj({ t: z.number(), counts: z.record(z.string(), z.number()) }))
+      .max(48),
+  }),
+})
+export type Analytics = z.infer<typeof analyticsSchema>
+
+/* -------------------------------- ver la red -------------------------------- */
+
+// Se dibujan: los topes del contrato se validan antes de llegar al SVG.
+const perBin = z.array(z.number()).max(500)
+
+/** /api/network: flujos con más tráfico, el resto sumado, series y puntos. */
+export const networkSchema = obj({
+  sessions_total: z.number(),
+  truncated: z.boolean(),
+  flows: z
+    .array(
+      obj({
+        client: z.string(),
+        server: z.string(),
+        protocol: z.string(),
+        port: z.number().nullable(),
+        service: z.string(),
+        /** Del cliente al servidor. */
+        sent: z.number(),
+        received: z.number(),
+        sessions: z.number(),
+        first_ts: z.number().nullable(),
+        last_ts: z.number().nullable(),
+        client_internal: z.boolean(),
+        server_internal: z.boolean(),
+        encrypted_by_port: z.boolean(),
+        severity: z.string().nullable(),
+        alerts: z.array(z.string()).max(3),
+      })
+    )
+    .max(150),
+  others: obj({
+    flows: z.number(),
+    sessions: z.number(),
+    sent: z.number(),
+    received: z.number(),
+  }),
+  series: obj({
+    start: z.number().nullable(),
+    bin_seconds: z.number(),
+    services: z.array(z.string()).max(100),
+    bytes: z.array(perBin).max(100),
+    outbound: perBin,
+    inbound: perBin,
+  }),
+  points: z
+    .array(
+      obj({
+        session_id: z.number(),
+        client: z.string(),
+        server: z.string(),
+        port: z.number().nullable(),
+        service: z.string(),
+        duration: z.number(),
+        bytes: z.number(),
+        alert: z.boolean(),
+      })
+    )
+    .max(500),
+})
+export type Network = z.infer<typeof networkSchema>
+
+/* ---------------------------------- triaje ---------------------------------- */
+
+const weightSchema = obj({
+  key: z.string(),
+  label: z.string(),
+  points: z.number(),
+})
+
+/** /api/triage: qué conversaciones revisar primero y qué suma cada una. */
+export const triageSchema = obj({
+  items: z
+    .array(
+      obj({
+        session_id: z.number(),
+        score: z.number(),
+        // `key` puede repetirse: no identifica una parte.
+        parts: z.array(weightSchema.extend({ detail: z.string() })),
+        protocol: z.string(),
+        src_ip: z.string(),
+        src_port: nullishNum,
+        dst_ip: z.string(),
+        dst_port: nullishNum,
+        first_ts: z.number(),
+        last_ts: z.number(),
+        bytes: z.number(),
+      })
+    )
+    .max(200),
+  scored: z.number(),
+  truncated: z.boolean(),
+  weights: z.array(weightSchema),
+})
+export type Triage = z.infer<typeof triageSchema>
+
+/** /api/lateral: conexiones de administración entre equipos internos. */
+export const lateralSchema = obj({
+  nodes: z.array(obj({ ip: z.string() })).max(200),
+  edges: z
+    .array(
+      obj({
+        src: z.string(),
+        dst: z.string(),
+        service: z.string(),
+        port: z.number(),
+        sessions: z.number(),
+        first_ts: z.number(),
+        first_session_id: z.number(),
+      })
+    )
+    .max(500),
+  truncated: z.boolean(),
+})
+export type Lateral = z.infer<typeof lateralSchema>
+
 /* ---------------------------------- alertas --------------------------------- */
 
 export const alertGuideSchema = obj({
@@ -96,6 +313,8 @@ export const alertGuideSchema = obj({
 })
 
 export const alertSchema = obj({
+  /** Estable mientras dure el análisis. */
+  id: z.number().int().min(0),
   rule_id: z.string(),
   name: z.string(),
   severity: severitySchema,
@@ -113,6 +332,71 @@ export const alertSchema = obj({
 })
 export type Alert = z.infer<typeof alertSchema>
 export const alertsSchema = z.array(alertSchema)
+
+export const transportSchema = z.enum(['TCP', 'UDP'])
+
+/** /api/alerts/{id}/beacon: el ritmo de una alerta de beaconing. */
+export const beaconSchema = obj({
+  src: z.string(),
+  dst: z.string(),
+  port: z.number(),
+  protocol: transportSchema,
+  events: z.number(),
+  truncated: z.boolean(),
+  times: z.array(z.number()),
+  intervals: z.array(z.number()),
+  median: z.number().nullable(),
+  mad: z.number().nullable(),
+  ratio: z.number().nullable(),
+  mean: z.number().nullable(),
+  histogram: z.array(
+    obj({ from: z.number(), to: z.number(), count: z.number() })
+  ),
+  at_alert: obj({
+    events: z.number(),
+    median: z.number(),
+    mad: z.number(),
+    ratio: z.number(),
+  }).nullable(),
+  thresholds: obj({
+    min_events: z.number(),
+    min_interval_seconds: z.number(),
+    max_jitter: z.number(),
+  }),
+  regular: z.boolean().nullable(),
+  session_ids: z.array(z.number()),
+  wireshark_filter: z.string(),
+})
+export type Beacon = z.infer<typeof beaconSchema>
+
+/* --------------------------- archivos transferidos --------------------------- */
+
+export const artifactsSchema = obj({
+  artifacts: z.array(
+    obj({
+      id: z.number().int(),
+      protocol: z.enum(['FTP', 'SMB2']),
+      direction: z.enum(['descarga', 'subida']),
+      name: z.string(),
+      safe_name: z.string(),
+      kind: z.string(),
+      client_ip: z.string(),
+      server_ip: z.string(),
+      client_port: z.number().nullable(),
+      server_port: z.number().nullable(),
+      size: z.number(),
+      expected_size: z.number().nullable(),
+      first_packet: z.number(),
+      sha256: z.string().nullable(),
+      complete: z.boolean(),
+      risky: z.boolean(),
+      issues: z.array(z.string()),
+    })
+  ),
+  capped: z.boolean(),
+  unsupported: z.record(z.string(), z.number()),
+})
+export type Artifacts = z.infer<typeof artifactsSchema>
 
 /* ----------------------------- equipos y conexiones ---------------------------- */
 
@@ -143,6 +427,7 @@ export const hostSchema = obj({
   note: nullishStr,
   roles: z.array(z.string()).default([]),
   mac: nullishStr,
+  geo: geoSchema.optional(),
 })
 export type Host = z.infer<typeof hostSchema>
 
@@ -250,6 +535,7 @@ export const httpExchangeSchema = obj({
   complete: z.boolean().nullish(),
   file: httpFileSchema.nullish(),
   truncated: z.boolean().nullish(),
+  doh: dohSchema.optional(),
 })
 
 export const httpOverviewItemSchema = httpExchangeSchema.extend({
@@ -333,6 +619,10 @@ export const caseTimelineSchema = obj({
       severity: severitySchema.nullish(),
       rule_id: nullishStr,
       qtype: nullishStr,
+      /** Solo en alertas: el mismo `id` de /api/alerts. */
+      id: z.number().int().min(0).nullish(),
+      /** Solo en IOC y sesiones marcadas: el `id` de /api/sessions. */
+      session_id: z.number().int().min(0).nullish(),
     })
   ),
 })

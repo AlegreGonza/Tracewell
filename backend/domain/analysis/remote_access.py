@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from backend.domain.analysis.direction import session_direction
+from backend.domain.analysis.direction import direction_of_ips
+from backend.domain.analysis.lateral import oriented
 
 # puerto -> servicio. WinRM usa dos puertos (HTTP y HTTPS).
 REMOTE_PORTS: Dict[int, str] = {
@@ -31,12 +32,8 @@ def normalize_service(name: Optional[str]) -> Optional[str]:
 
 def service_of(session: Any) -> Optional[Tuple[str, int]]:
     """(servicio, puerto) si la sesión es TCP a un puerto de acceso remoto, o None."""
-    if session.protocol != "TCP":
-        return None
-    for port in (session.dst_port, session.src_port):
-        if port in REMOTE_PORTS:
-            return REMOTE_PORTS[port], port
-    return None
+    way = oriented(session, REMOTE_PORTS)
+    return None if way is None else (REMOTE_PORTS[way[2]], way[2])
 
 
 def _signals(session: Any, service: str) -> List[str]:
@@ -55,7 +52,7 @@ def _item(index: int, session: Any, service: str, port: int) -> Dict[str, Any]:
     client_ip, server_ip = (session.src_ip, session.dst_ip) if server_is_dst else (session.dst_ip, session.src_ip)
     return {
         "id": index, "service": service, "port": port, "client_ip": client_ip, "server_ip": server_ip,
-        "direction": session_direction(session), "packets": session.packets, "bytes": session.bytes,
+        "direction": direction_of_ips(client_ip, server_ip), "packets": session.packets, "bytes": session.bytes,
         "first_ts": session.first_ts, "duration": session.duration,
         "syn_packets": session.syn_packets, "syn_retries": session.syn_retries, "rst_packets": session.rst_packets,
         "signals": _signals(session, service),

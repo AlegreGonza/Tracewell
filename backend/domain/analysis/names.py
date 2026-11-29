@@ -9,17 +9,24 @@ from typing import Dict, Iterable, List, Optional, Tuple
 import dpkt
 
 from backend.domain.analysis.dns_log import DnsLog
+from backend.domain.artifacts.tcp import segment
 from backend.domain.pcap.reader import Packet
-from backend.domain.sessions.grouper import _PORT_PROTOS, _key, _l4_ports, _protocol_number, ip_layer
+from backend.domain.protocols.dns_tcp import DNS_PORT, DnsTcp
+from backend.domain.sessions.grouper import (
+    Flow, _PORT_PROTOS, _key, _l4_ports, _protocol_number, ip_layer,
+)
 
 MAX_NAMES = 100_000  # tope por tabla: acota la memoria
 MAX_NAME_LEN = 253  # largo máximo de un nombre DNS
+# RFC 9000 §14.1: el datagrama con un Initial del cliente mide al menos esto
+QUIC_MIN_DATAGRAM = 1200
 
 
 @dataclass
 class NameBook:
     dns: Dict[str, str] = field(default_factory=dict)  # IP -> nombre consultado
     sni: Dict[Tuple, str] = field(default_factory=dict)  # clave de sesión -> nombre del saludo TLS
+    quic: Dict[Tuple, tuple] = field(default_factory=dict)  # clave de sesión -> `quic.QuicHello`
     dns_log: DnsLog = field(default_factory=DnsLog)  # tabla de consultas y respuestas DNS
 
     def names_for(self, session) -> List[str]:
@@ -163,6 +170,10 @@ def _layer_l4(layer):
     """(proto, sport, dport, src, dst, clave de sesión, payload) de una capa IP ya leída, o None."""
     if layer is None:
         return None
+    if type(layer) is Flow:
+        ends = layer.ends
+        src, sport, dst, dport, proto = ends
+        return proto, sport, dport, src, dst, _key(*ends), layer.payload
     ip, family = layer
     try:
         proto = _protocol_number(ip)
@@ -192,6 +203,8 @@ class NameCollector:
 
     def __init__(self) -> None:
         self.book = NameBook()
+        self._dns_tcp = DnsTcp()
+        self._quic = None  # nace con el primer candidato: así `cryptography` se carga solo si hace falta
 
     def add(self, pkt: Packet) -> None:
         self._add_parsed(pkt, _l4_full(pkt.data))
@@ -200,19 +213,44 @@ class NameCollector:
         """Igual que `add`, con la capa IP ya decodificada (`ip_layer`; None si no hay)."""
         self._add_parsed(pkt, _layer_l4(layer))
 
+    def _add_dns(self, ts: float, src: str, dst: str, sport: int, message: bytes) -> None:
+        self.book.dns_log.add(ts, src, dst, message)  # tabla de DNS: consultas y respuestas
+        if sport == DNS_PORT:
+            for ip, name in dns_names(message):
+                _put(self.book.dns, ip, name)
+
+    def _add_dns_tcp(self, pkt: Packet) -> None:
+        seg = segment(pkt)  # relee el paquete, pero solo los del puerto 53
+        if seg is not None:
+            for message in self._dns_tcp.add(seg):
+                self._add_dns(pkt.ts, seg.src, seg.dst, seg.sport, message)
+
+    def _add_quic(self, src: str, sport: int, dst: str, dport: int, key: Tuple, payload: bytes) -> None:
+        if self._quic is None:
+            from backend.domain.protocols.quic import QuicCollector  # perezoso: `quic` importa este módulo
+            self._quic = QuicCollector()
+        found = self._quic.add(src, sport, dst, dport, payload)
+        if found is not None:
+            _put(self.book.quic, key, found)
+            if found.sni:
+                _put(self.book.sni, key, found.sni)
+
     def _add_parsed(self, pkt: Packet, parsed) -> None:
-        if parsed is None or not parsed[6]:
+        if parsed is None:
             return
         proto, sport, dport, src, dst, key, payload = parsed
-        if proto == 17 and 53 in (sport, dport):
-            self.book.dns_log.add(pkt.ts, src, dst, payload)  # tabla de DNS: consultas y respuestas
-        if proto == 17 and sport == 53:
-            for ip, name in dns_names(payload):
-                _put(self.book.dns, ip, name)
+        if proto == 6 and DNS_PORT in (sport, dport):
+            self._add_dns_tcp(pkt)  # antes de mirar la carga: SYN, FIN y RST también cuentan
+        if not payload:
+            return
+        if proto == 17 and DNS_PORT in (sport, dport):
+            self._add_dns(pkt.ts, src, dst, sport, payload)
         elif proto == 6 and key not in self.book.sni and payload[:2] == b"\x16\x03":
             host = sni_from_client_hello(payload)
             if host:
                 _put(self.book.sni, key, host)
+        elif proto == 17 and len(payload) >= QUIC_MIN_DATAGRAM and payload[0] & 0xC0 == 0xC0:
+            self._add_quic(src, sport, dst, dport, key, payload)  # cabecera larga: puede ser un Initial
 
 
 def collect_names(packets: Iterable[Packet]) -> NameBook:

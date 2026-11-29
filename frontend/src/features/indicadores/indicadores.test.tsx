@@ -21,7 +21,9 @@ describe('Indicadores (IOC): elegir archivo', () => {
     window.pywebview = { api: { pick_file: pick } }
     const user = userEvent.setup()
     await renderRoute('/capturas/indicadores')
-    await user.click(await screen.findByRole('button', { name: /Examinar/ }))
+    await user.click(
+      await screen.findByRole('button', { name: /Examinar.*lista/ })
+    )
     await waitFor(() => expect(pick).toHaveBeenCalledTimes(1))
   })
 })

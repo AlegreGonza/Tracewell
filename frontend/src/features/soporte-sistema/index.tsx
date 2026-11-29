@@ -2,8 +2,6 @@ import { type ReactNode } from 'react'
 import { type UseQueryResult } from '@tanstack/react-query'
 import { SYSTEM_NOTE, SYSTEM_SECTIONS } from '@/config/support-sections'
 import { formatBytes, formatDuration } from '@/lib/format'
-import { Page } from '@/components/page'
-import { QueryBoundary } from '@/components/query-boundary'
 import { Badge } from '@/components/ui/badge'
 import {
   Table,
@@ -13,6 +11,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { Page } from '@/components/page'
+import { QueryBoundary } from '@/components/query-boundary'
 import {
   type Hint,
   useActiveConnections,
@@ -59,7 +59,10 @@ function Grid({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
           {rows.map((cells, i) => (
             <TableRow key={i}>
               {cells.map((c, j) => (
-                <TableCell key={j} className='max-w-80 whitespace-normal break-all'>
+                <TableCell
+                  key={j}
+                  className='max-w-80 break-all whitespace-normal'
+                >
                   {c ?? <Dash />}
                 </TableCell>
               ))}
@@ -101,7 +104,9 @@ function Section<T>({
 }
 
 const NotSupported = ({ reason }: { reason?: string | null }) => (
-  <Notice>{reason ?? 'Esta sección no está disponible en este sistema.'}</Notice>
+  <Notice>
+    {reason ?? 'Esta sección no está disponible en este sistema.'}
+  </Notice>
 )
 
 function Resumen() {
@@ -130,14 +135,20 @@ function Resumen() {
             ))}
           </div>
           <Facts>
-            <Fact label='Encendido hace'>{formatDuration(d.uptime_seconds)}</Fact>
+            <Fact label='Encendido hace'>
+              {formatDuration(d.uptime_seconds)}
+            </Fact>
             <Fact label='Procesos'>{d.process_count ?? <Dash />}</Fact>
             <Fact label='Núcleos'>{d.cpu_count ?? <Dash />}</Fact>
             <Fact label='Red enviada'>
               {d.network_total ? formatBytes(d.network_total.sent) : <Dash />}
             </Fact>
             <Fact label='Red recibida'>
-              {d.network_total ? formatBytes(d.network_total.received) : <Dash />}
+              {d.network_total ? (
+                formatBytes(d.network_total.received)
+              ) : (
+                <Dash />
+              )}
             </Fact>
           </Facts>
         </>
@@ -156,7 +167,14 @@ function Procesos() {
             {d.total} procesos; se muestran los que más memoria usan.
           </p>
           <Grid
-            head={['PID', 'Nombre', 'Usuario', 'CPU %', 'Memoria', 'Conexiones']}
+            head={[
+              'PID',
+              'Nombre',
+              'Usuario',
+              'CPU %',
+              'Memoria',
+              'Conexiones',
+            ]}
             rows={d.items.map((p) => [
               p.pid,
               <>
@@ -181,7 +199,14 @@ function Puertos() {
     <Section id='puertos' title='Puertos abiertos' query={q}>
       {(d) => (
         <Grid
-          head={['Protocolo', 'Dirección', 'Puerto', 'Servicio', 'Programa', 'Exposición']}
+          head={[
+            'Protocolo',
+            'Dirección',
+            'Puerto',
+            'Servicio',
+            'Programa',
+            'Exposición',
+          ]}
           rows={d.items.map((p) => [
             p.proto,
             p.ip,
@@ -203,7 +228,13 @@ function Conexiones() {
       {(d) => (
         <Grid
           head={['Programa', 'Local', 'Remoto', 'Estado', 'Servicio']}
-          rows={d.items.map((c) => [c.process, c.local, c.remote, c.status, c.service])}
+          rows={d.items.map((c) => [
+            c.process,
+            c.local,
+            c.remote,
+            c.status,
+            c.service,
+          ])}
         />
       )}
     </Section>

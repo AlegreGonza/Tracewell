@@ -1,9 +1,9 @@
 id: brute_force_remote
 name: Fuerza bruta a SSH o RDP
 description: >
-  Una misma IP abrió muchas conexiones nuevas hacia el SSH (puerto 22) o el
-  Escritorio remoto (puerto 3389) de un mismo equipo en poco tiempo, patrón
-  típico de un programa que prueba contraseñas.
+  Una misma IP abrió muchas conexiones nuevas hacia el SSH (puerto 22, u otro
+  donde se vio el saludo SSH) o el Escritorio remoto (puerto 3389) de un mismo
+  equipo en poco tiempo, patrón típico de un programa que prueba contraseñas.
 severity: high
 detector: brute_force
 mitre:
@@ -17,7 +17,7 @@ params:
   # cada 60 s da 5 intentos en 300 s: no alcanza el umbral.
   long_window_seconds: 300
   long_attempts: 10
-  ports: [22, 3389]    # SSH y RDP
+  ports: [22, 3389]    # SSH y RDP; SSH en otros puertos se reconoce por su saludo
 
 # Campos explicativos OPCIONALES: se muestran en la alerta de la interfaz (no van en el JSON exportado).
 false_positives:
@@ -29,4 +29,4 @@ investigation_steps:
   - Revisar en los registros del servidor (auth.log o el Visor de eventos) si hubo inicios de sesión fallidos y alguno exitoso al final.
   - Si el origen es externo, evaluar bloquearlo en el cortafuegos y activar el bloqueo por intentos.
   - Buscar al mismo origen en otras alertas antes de contener.
-wireshark_filter: tcp.flags.syn==1 && tcp.flags.ack==0 && tcp.dstport in {22 3389}
+wireshark_filter: tcp.flags.syn==1 && tcp.flags.ack==0

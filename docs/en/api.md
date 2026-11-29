@@ -49,7 +49,7 @@ All routes are under `/api`. Errors use `{"detail": "..."}`.
 | `GET /api/live/status` | State, packet and byte counters of the live capture. |
 | `POST /api/live/stop` | Stops, analyzes, and returns the result. Idempotent: calling it again returns the same result without re-analyzing. |
 
-Status codes: `404` file or resource not found, `422` invalid pcap / unsupported link type / invalid filter, `400` path is a directory, `403` permission denied (or a disallowed origin), `409` wrong state (for example nothing loaded or a capture already running), `503` capture or driver problem.
+Status codes: `404` file or resource not found, `422` invalid pcap / unsupported link type / invalid filter, `400` path is a directory, `403` permission denied (or a disallowed origin), `409` wrong state (for example nothing loaded or a capture already running, or a load whose result was discarded because a later load or close was applied first), `503` capture or driver problem.
 
 ## JSON export format
 

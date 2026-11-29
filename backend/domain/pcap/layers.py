@@ -7,6 +7,8 @@ import string
 import struct
 from typing import Any, Dict, List, Optional, Tuple
 
+from backend.domain.protocols.linklayer import ETHERNET, network_layer
+
 Field = Dict[str, Any]
 Layer = Dict[str, Any]
 
@@ -279,18 +281,31 @@ _L3 = {0x0800: _ipv4, 0x86DD: _ipv6}
 _L4 = {6: _tcp, 17: _udp, 1: _icmp_like("ICMP", ICMP_TYPES), 58: _icmp_like("ICMPv6", ICMP6_TYPES)}
 
 
-def dissect(data: bytes) -> List[Layer]:
+def _link(d: bytes, layers: List[Layer], linktype: int) -> Tuple[Optional[int], int]:
+    """Como `_ethernet`, para cualquier tipo de enlace soportado."""
+    if linktype == ETHERNET:
+        return _ethernet(d, layers)
+    found = network_layer(d, linktype)
+    if found is None:
+        layers.append(_truncated("Enlace", 0, d))
+        return None, len(d)
+    if found.offset:  # IP crudo no tiene encabezado de enlace
+        layers.append(_layer("Enlace", 0, found.offset, [], f"Encabezado de captura (enlace {linktype})"))
+    return found.ethertype, found.offset
+
+
+def dissect(data: bytes, linktype: int = ETHERNET) -> List[Layer]:
     """Capas del paquete (Ethernet, IP, TCP/UDP/ICMP/ARP, datos) con el rango de bytes de cada campo."""
     layers: List[Layer] = []
     try:
-        _walk(bytes(data), layers)
+        _walk(bytes(data), layers, linktype)
     except (struct.error, ValueError, IndexError, OSError):  # defensa: un paquete raro no debe romper el detalle
         layers.append(_layer("Error", len(data), len(data), [], "No se pudo decodificar el resto del paquete"))
     return layers
 
 
-def _walk(d: bytes, layers: List[Layer]) -> None:
-    etype, pos = _ethernet(d, layers)
+def _walk(d: bytes, layers: List[Layer], linktype: int) -> None:
+    etype, pos = _link(d, layers, linktype)
     if etype == 0x0806:
         _arp(d, pos, layers)
         return

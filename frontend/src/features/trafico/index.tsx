@@ -1,12 +1,15 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { RequireCapture } from '@/components/empty-capture'
 import { Page } from '@/components/page'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DnsTab } from './dns-tab'
 import { HttpTab } from './http-tab'
 
 export function Trafico() {
   return (
-    <Page title='DNS y HTTP' description='Nombres consultados y sitios web visitados.'>
+    <Page
+      title='DNS y HTTP'
+      description='Nombres consultados y sitios web visitados.'
+    >
       <RequireCapture>
         <Tabs defaultValue='dns'>
           <TabsList>

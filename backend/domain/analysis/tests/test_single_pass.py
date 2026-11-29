@@ -102,12 +102,12 @@ def test_las_paginas_siguientes_no_releen_el_archivo(flujo, monkeypatch):
     a = analyze(flujo, [])
     session_packets(a, 0, 0, 5)
     llamadas = []
-    real = session_scan.iter_indexed
-    monkeypatch.setattr(session_scan, "iter_indexed", lambda *args: llamadas.append(args) or real(*args))
+    real = session_scan.iter_span
+    monkeypatch.setattr(session_scan, "iter_span", lambda *args: llamadas.append(args) or real(*args))
     session_packets(a, 0, 0, 5)  # ya cubierta: sin lectura
     assert llamadas == []
     session_packets(a, 0, 5, 5)  # pide 6 más: reanuda, no empieza de cero
-    assert len(llamadas) == 1 and llamadas[0][1] > 0 and llamadas[0][2] is not None
+    assert len(llamadas) == 1 and llamadas[0][1] > 0 and llamadas[0][3] is not None
 
 
 def test_un_archivo_cambiado_descarta_el_escaneo(flujo):

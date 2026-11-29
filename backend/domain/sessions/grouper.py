@@ -2,16 +2,16 @@
 from __future__ import annotations
 
 import socket
+import struct
 from dataclasses import dataclass, field
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Dict, Iterable, List, NamedTuple, Optional, Tuple
 
 import dpkt
 
 from backend.domain.pcap.reader import Packet
+from backend.domain.protocols.linklayer import ETHERNET, SUPPORTED, link_view
 
-ETHERNET = 1  # linktype soportado por ahora
-
-# Tope de sesiones en memoria (~640 B c/u => ~320 MB en el peor caso).
+# Tope de sesiones en memoria (~720 B c/u => ~360 MB en el peor caso).
 DEFAULT_MAX_SESSIONS = 500_000
 
 _IP_ETHERTYPES = (dpkt.ethernet.ETH_TYPE_IP, dpkt.ethernet.ETH_TYPE_IP6)
@@ -22,7 +22,7 @@ _TCP_SYN, _TCP_RST, _TCP_ACK = 0x02, 0x04, 0x10
 
 
 class UnsupportedLinktype(ValueError):
-    """La captura no es Ethernet; todavía no sabemos interpretarla."""
+    """El tipo de enlace de la captura todavía no sabemos interpretarlo."""
 
 
 @dataclass
@@ -45,6 +45,11 @@ class Session:
     # MAC de cada extremo, leídas del PRIMER paquete de la sesión (Ethernet)
     src_mac: Optional[str] = None
     dst_mac: Optional[str] = None
+    # Nº de paquete del primero y el último en el archivo: acotan la relectura
+    first_index: Optional[int] = field(default=None, repr=False, compare=False)
+    last_index: Optional[int] = field(default=None, repr=False, compare=False)
+    # Parte de `bytes` que envió el origen (el resto la envió el destino)
+    src_bytes: int = field(default=0, repr=False, compare=False)
 
     @property
     def duration(self) -> float:
@@ -110,8 +115,49 @@ def _l4_ports(ip, proto):
     return l4.sport, l4.dport
 
 
+class Flow(NamedTuple):
+    """TCP/UDP sobre IPv4 ya decodificado con `struct` (ver `fast_flow`)."""
+
+    ends: Tuple  # (ip_src, sport, ip_dst, dport, proto)
+    flags: int  # flags TCP; 0 en UDP
+    payload: bytes
+
+
+_PORTS = struct.Struct(">HH").unpack_from
+
+
+def fast_flow(data: bytes) -> Optional[Flow]:
+    """Camino rápido de lo común, igual que dpkt; None = que decida dpkt."""
+    # Ethernet II sin VLAN + IPv4 (tipo 0x0800), con las dos cabeceras mínimas
+    if len(data) < 42 or data[12] != 8 or data[13] != 0:
+        return None
+    header = (data[14] & 0x0F) * 4
+    if header < 20 or data[20] & 0x1F or data[21]:  # largo inválido o fragmento no inicial
+        return None
+    total = data[16] << 8 | data[17]  # 0 = TSO: vale lo capturado
+    segment = data[14 + header:14 + total] if total else data[14 + header:]
+    proto = data[23]
+    if proto == _TCP:
+        if len(segment) < 20:
+            return None
+        offset = (segment[12] >> 4) * 4
+        if offset < 20:
+            return None
+        flags, payload = (segment[12] & 1) << 8 | segment[13], segment[offset:]
+    elif proto == 17 and len(segment) >= 8:
+        flags, payload = 0, segment[8:]
+    else:
+        return None
+    sport, dport = _PORTS(segment)
+    ends = (socket.inet_ntoa(data[26:30]), sport, socket.inet_ntoa(data[30:34]), dport, proto)
+    return Flow(ends, flags, payload)
+
+
 def parse_ip(data: bytes):
-    """(capa IP, dañado): `ip_layer` sin lanzar; dañado=True si dpkt no pudo leer el paquete."""
+    """(capa IP o `Flow`, dañado) sin lanzar; dañado=True si dpkt no pudo leer el paquete."""
+    flow = fast_flow(data)
+    if flow is not None:
+        return flow, False
     try:
         return ip_layer(data), False
     except dpkt.UnpackError:  # incluye NeedData
@@ -120,6 +166,8 @@ def parse_ip(data: bytes):
 
 def _layer_endpoints_flags(layer):
     """((ip_src, sport, ip_dst, dport, proto), flags TCP) de una capa IP (flags = 0 si no es TCP)."""
+    if type(layer) is Flow:
+        return layer.ends, layer.flags
     ip, family = layer
     proto = _protocol_number(ip)
     sport, dport = _l4_ports(ip, proto)
@@ -142,6 +190,9 @@ def _key(src, sport, dst, dport, proto) -> Tuple:
 
 def packet_endpoints(data: bytes):
     """(ip_src, sport, ip_dst, dport, proto) de un paquete, o None si no es IP o está dañado."""
+    flow = fast_flow(data)
+    if flow is not None:
+        return flow.ends
     try:
         found = _endpoints_flags(data)
     except dpkt.UnpackError:
@@ -155,10 +206,15 @@ def packet_session_key(pkt: Packet) -> Optional[Tuple]:
     return None if ends is None else _key(*ends)
 
 
+def check_linktype(linktype: int) -> None:
+    """Rechaza una captura que todavía no sabemos interpretar."""
+    if linktype not in SUPPORTED:
+        raise UnsupportedLinktype(
+            f"linktype {linktype} no soportado (Ethernet, IP crudo, loopback o Linux SLL/SLL2)")
+
 def _check_group_args(linktype: int, max_sessions) -> None:
     """Valida linktype y tope antes de recorrer ningún paquete."""
-    if linktype != ETHERNET:
-        raise UnsupportedLinktype(f"linktype {linktype} no soportado (solo Ethernet = 1)")
+    check_linktype(linktype)
     if isinstance(max_sessions, bool) or not isinstance(max_sessions, int) or max_sessions < 1:
         raise ValueError(f"max_sessions debe ser un entero positivo, recibí {max_sessions!r}")
 
@@ -178,7 +234,7 @@ def _new_session(ends, key, ts: float, frame: bytes = b"") -> Session:
     )
 
 
-def _record_packet(sess: Session, pkt: Packet, flags: int = 0) -> None:
+def _record_packet(sess: Session, pkt: Packet, flags: int = 0, from_origin: bool = True) -> None:
     """Suma el paquete a los contadores de su sesión (y las banderas TCP que importan)."""
     sess.packets += 1
     if flags & _TCP_SYN and not flags & _TCP_ACK:
@@ -186,7 +242,10 @@ def _record_packet(sess: Session, pkt: Packet, flags: int = 0) -> None:
     if flags & _TCP_RST:
         sess.rst_packets += 1
     # origlen = bytes reales en el cable; len(data) puede ser menos si hubo snaplen
-    sess.bytes += pkt.origlen if pkt.origlen is not None else len(pkt.data)
+    size = pkt.origlen if pkt.origlen is not None else len(pkt.data)
+    sess.bytes += size
+    if from_origin:
+        sess.src_bytes += size
     sess.last_ts = pkt.ts
 
 
@@ -196,6 +255,7 @@ class SessionGrouper:
     def __init__(self, linktype: int = ETHERNET, max_sessions: int = DEFAULT_MAX_SESSIONS):
         _check_group_args(linktype, max_sessions)
         self._max = max_sessions
+        self._has_macs = linktype == ETHERNET
         self._sessions: Dict[Tuple, Session] = {}
         self._result = GroupingResult()
 
@@ -214,7 +274,7 @@ class SessionGrouper:
             self._result.non_ip += 1
         return None
 
-    def add(self, pkt: Packet, layer, malformed: bool = False) -> None:
+    def add(self, pkt: Packet, layer, malformed: bool = False, index: Optional[int] = None) -> None:
         """Suma un paquete ya decodificado con `parse_ip` (capa IP o dañado)."""
         classified = self._classify(layer, malformed)
         if classified is None:
@@ -226,8 +286,10 @@ class SessionGrouper:
             self._result.untracked_packets += 1
             return
         if sess is None:
-            sess = self._sessions[key] = _new_session(ends, key, pkt.ts, pkt.data)
-        _record_packet(sess, pkt, flags)
+            sess = self._sessions[key] = _new_session(ends, key, pkt.ts, pkt.data if self._has_macs else b"")
+            sess.first_index = index
+        sess.last_index = index
+        _record_packet(sess, pkt, flags, ends[1] == sess.src_port and ends[0] == sess.src_ip)
 
     def result(self) -> GroupingResult:
         """Resultado con las sesiones en orden de aparición."""
@@ -243,5 +305,5 @@ def group_packets(
     """Recorre los paquetes (en streaming) y arma las sesiones."""
     grouper = SessionGrouper(linktype, max_sessions)
     for pkt in packets:
-        grouper.add(pkt, *parse_ip(pkt.data))
+        grouper.add(pkt, *parse_ip(link_view(pkt, linktype).data))
     return grouper.result()

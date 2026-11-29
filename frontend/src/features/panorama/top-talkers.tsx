@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import { useHosts } from '@/lib/api/queries'
 import { formatBytes } from '@/lib/format'
-import { HelpTip } from '@/components/help-tip'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { HelpTip } from '@/components/help-tip'
 
 const TOP = 5
 

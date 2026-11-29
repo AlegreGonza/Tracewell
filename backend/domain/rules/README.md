@@ -17,6 +17,9 @@ Nunca modifica ni desactiva reglas existentes: guardar con un id o un archivo qu
 ### Funciones y clases
 
 
+**`summarize`**: lo que devuelve `GET /api/rules` por regla, con la técnica, el nombre y la táctica MITRE (null si faltan).
+
+
 **`preview`**: Qué pasaría con la captura actual: sesiones que cumplen el filtro y alertas que daría el umbral. No guarda nada y no toca las alertas del análisis actual.
 
 
@@ -34,8 +37,8 @@ umbrales) y el DETECTOR (Python) es la lógica que sabe buscar un patrón.
 Así un analista ajusta umbrales o cambia la severidad sin tocar código, pero
 no ejecutamos código arbitrario que venga de un archivo.
 
-Una sola pasada: cada paquete se decodifica una vez y se ofrece a todos los
-detectores. Memoria acotada por detector, no por el tamaño del pcap.
+Una sola pasada: cada paquete se decodifica una vez y se entrega solo a los
+detectores que miran ese tipo de paquete. Memoria acotada por detector, no por el tamaño del pcap.
 
 
 ### Funciones y clases
@@ -61,7 +64,9 @@ detectores. Memoria acotada por detector, no por el tamaño del pcap.
 
 **`RuleRunner`**: Pasa paquetes ya decodificados (`decode_layer`) por los detectores; `analyze` lo usa para compartir la pasada y la decodificación con las sesiones.
 
-**`evaluate`**: Pasa cada paquete por todos los detectores y devuelve las alertas ordenadas por tiempo (usa `RuleRunner`).
+**`Detector.wants(proto, syn, data)`**: Filtro de despacho: protocolo, si es TCP con el bit SYN (incluye SYN+ACK) y si trae carga útil. Por defecto es `True` (recibe todo). `False` solo vale si `feed` ignora **siempre** esos paquetes, sin tocar su estado; cuentan también las respuestas (SYN+ACK en `port_scan` y `host_sweep`, saludos SSH en `brute_force`, banners en `ftp_cleartext`, NXDOMAIN en `dga_nxdomain`, ServerHello en `tls_certificate`). No puede depender de la regla ni de puertos. Al cambiar un `feed` hay que revisar su `wants` (una subclase lo hereda); `tests/test_despacho.py` compara contra entregar todo a todos. El orden de las alertas no cambia: cada lista conserva el orden de las reglas.
+
+**`evaluate`**: Evalúa las reglas sobre los paquetes y devuelve las alertas ordenadas por tiempo (usa `RuleRunner`).
 
 
 ### Notas del código
@@ -91,7 +96,7 @@ importa primero, se registra solo al terminar de cargarse (ver el final del arch
 ### Funciones y clases
 
 
-**`BeaconingDetector`**: Conexiones (o datagramas) hacia un mismo destino a intervalos MUY regulares. Un malware que "llama a casa" suele hacerlo cada N segundos con poca variación. Se cuentan los intentos de conexión TCP (SYN) y los datagramas UDP; un humano o una app normal navegan de forma irregular. Se ignoran intervalos cortos (`min_interval_seconds`): un keep-alive de 1 segundo no es un beacon.
+**`BeaconingDetector`**: Conexiones (o datagramas) hacia un mismo destino a intervalos regulares. Un malware que "llama a casa" suele hacerlo cada N segundos con poca variación. Se cuentan los intentos de conexión TCP (SYN) y los datagramas UDP; un humano o una app normal navegan de forma irregular. Se ignoran intervalos cortos (`min_interval_seconds`): un keep-alive de 1 segundo no es un beacon.
 
 
 **`DnsUnusualResolverDetector`**: Consultas DNS enviadas directo a un servidor público que no está en la lista de conocidos. Un malware puede saltarse el resolvedor de la red y consultar su propio servidor. Los destinos privados (el router, el DNS de la empresa) se consideran normales.
@@ -167,6 +172,29 @@ Todos son opcionales en el YAML de la regla (carpeta `rules/`); sin ellos rigen 
   de un servidor no suma. Estado acotado: `_LRU` (MAX_TRACKED), purga por antigüedad al llegar al
   umbral y tope de 1024 puertos con respuesta recordados por par. Una alerta por par origen/destino.
 - Costo: un escáner lento contra un host con muchos puertos abiertos (todos responden) no se ve por esta vía.
+
+### `beaconing`: cómo se mide la regularidad
+- `max_jitter` (defecto 0,20) es **MAD / mediana** de los intervalos: la mediana de cuánto se aparta cada
+  intervalo del intervalo mediano. Antes era desvío estándar / promedio (0,15) y un solo intervalo
+  atrasado bastaba para no alertar. Un `max_jitter` personalizado cambia de significado.
+- `min_events` (defecto 10, antes 8) compensa en parte que el criterio es más permisivo.
+- La evidencia conserva `mean_interval_seconds` (promedio); `jitter` es la nueva medida.
+- Velocidad: si la mediana no llega a `min_interval_seconds` el ritmo ya no puede ser regular, así que
+  `feed` no calcula la MAD (`median_mad(times, floor)` la da infinita). `beacon.py` no pasa `floor`.
+- Medido con tráfico simulado de 30 conexiones: alerta el 99 % de los beacons con ±35 % y el 78 % con
+  ±50 % (antes 27 % y 5 %). **Costo:** alerta el 2 % del azar exponencial y el 17 % del azar uniforme
+  de 0 a 120 s (antes 0 % y 0,2 %), porque se reevalúa con cada conexión. Falta medirlo en una red real.
+- Referencia de la idea (MAD): los puntajes de beaconing de RITA; no se copió código.
+
+### `brute_force_remote`: SSH en otros puertos
+- Si una conexión muestra un saludo que empieza con `SSH-` (sin distinguir mayúsculas) en **ambos
+  sentidos**, ese destino y puerto cuenta como SSH aunque no esté en `ports`.
+- No cuenta los SYN anteriores a los saludos: con el umbral de 10 hacen falta 11 conexiones.
+- Sin ambos saludos en la captura (un solo sentido, o recorte) no se reconoce. Los saludos se pueden
+  falsificar. El saludo debe estar al inicio del segmento (no se reensambla TCP).
+- RDP fuera del 3389 no se reconoce: agregá el puerto a `ports`.
+- Idea tomada de la firma de detección de SSH de Zeek (exige ambos lados); no se copió código.
+  No se estima si el inicio de sesión funcionó.
 
 ### `brute_force_remote`: fuerza bruta lenta
 - `long_window_seconds` (defecto 0 = apagada; la regla del repo usa 300) y `long_attempts` (defecto 10).

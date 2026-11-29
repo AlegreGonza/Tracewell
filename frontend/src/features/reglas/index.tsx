@@ -1,5 +1,3 @@
-import { Page } from '@/components/page'
-import { QueryBoundary } from '@/components/query-boundary'
 import {
   Card,
   CardContent,
@@ -7,6 +5,8 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { Page } from '@/components/page'
+import { QueryBoundary } from '@/components/query-boundary'
 import { useRuleList } from './api'
 import { RuleBuilder } from './components/rule-builder'
 import { RulesList } from './components/rules-list'

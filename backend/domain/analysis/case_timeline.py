@@ -38,8 +38,8 @@ def _event(ts: float, kind: str, title: str, detail: str, ips: Iterable[str], **
 def _alert_events(alerts: Iterable[Any]) -> List[Dict[str, Any]]:
     return [
         _event(a.first_ts, "alerta", a.name, f"{a.src_ip} → {a.dst_ip} · {a.mitre_technique} ({a.mitre_tactic})",
-               (a.src_ip, a.dst_ip), severity=a.severity, rule_id=a.rule_id)
-        for a in alerts
+               (a.src_ip, a.dst_ip), severity=a.severity, rule_id=a.rule_id, id=i)
+        for i, a in enumerate(alerts)
     ]
 
 

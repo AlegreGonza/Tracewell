@@ -59,7 +59,7 @@ def test_errores_de_archivo(tmp_path):
 
 
 def test_linktype_no_ethernet(tmp_path):
-    p = write_pcap(tmp_path / "raw.pcap", [b"\x45" + b"\x00" * 30], linktype=101)
+    p = write_pcap(tmp_path / "raw.pcap", [b"\x45" + b"\x00" * 30], linktype=105)
     with pytest.raises(UnsupportedLinktype):
         analyze(p, [])
 

@@ -3,13 +3,10 @@ import { useNavigate } from '@tanstack/react-router'
 import { FolderOpen, Play, Radio, Square } from 'lucide-react'
 import { toast } from 'sonner'
 import { errorMessage } from '@/lib/api/errors'
-import {
-  useAnalyze,
-  useDemo,
-  useLiveStart,
-  useLiveStop,
-} from '@/lib/api/mutations'
+import { useDemo, useLiveStart, useLiveStop } from '@/lib/api/mutations'
 import { useInterfaces, useLiveStatus } from '@/lib/api/queries'
+import { useAnalyzeJob } from '@/context/analyze-job-provider'
+import { useNativePicker } from '@/hooks/use-native-picker'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -28,7 +25,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Page } from '@/components/page'
-import { useNativePicker } from '@/hooks/use-native-picker'
 
 const STOP_REASON: Record<string, string> = {
   duration: 'se alcanzó el tiempo máximo',
@@ -55,13 +51,12 @@ export function Inicio() {
 function FileCard() {
   const [path, setPath] = useState('')
   const navigate = useNavigate()
-  const analyze = useAnalyze()
+  const analyze = useAnalyzeJob()
   const demo = useDemo()
   const pickFile = useNativePicker()
-  const busy = analyze.isPending || demo.isPending
+  const busy = analyze.busy || demo.isPending
 
   const goToOverview = () => void navigate({ to: '/capturas/alertas' })
-  const run = (p: string) => analyze.mutate(p, { onSuccess: goToOverview })
 
   async function browse() {
     if (!pickFile) return
@@ -69,7 +64,7 @@ function FileCard() {
       const picked = await pickFile()
       if (typeof picked === 'string' && picked) {
         setPath(picked)
-        run(picked)
+        analyze.start(picked)
       }
     } catch (e) {
       toast.error(
@@ -92,7 +87,7 @@ function FileCard() {
           className='space-y-2'
           onSubmit={(e) => {
             e.preventDefault()
-            if (path.trim()) run(path.trim())
+            if (path.trim()) analyze.start(path.trim())
           }}
         >
           <Label htmlFor='path'>Ruta del archivo .pcap o .pcapng</Label>
@@ -151,7 +146,8 @@ function LiveCard() {
     if (
       status.data?.state === 'finished' &&
       !stop.isPending &&
-      !stop.isSuccess
+      !stop.isSuccess &&
+      !stop.isError
     ) {
       stop.mutate(undefined, {
         onSuccess: () => void navigate({ to: '/capturas/alertas' }),

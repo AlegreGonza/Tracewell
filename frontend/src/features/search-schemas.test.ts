@@ -27,6 +27,22 @@ describe('validateSearch de Sesiones', () => {
     })
   })
 
+  it('acepta el filtro por tiempo, con decimales', () => {
+    expect(
+      sesionesSearchSchema.parse({ from: 1700000000.5, to: 1700000060 })
+    ).toMatchObject({ from: 1700000000.5, to: 1700000060 })
+  })
+
+  it.each([-1, 1e300, Number.POSITIVE_INFINITY, 'ayer'])(
+    'un tiempo inválido (%s) se descarta',
+    (value) => {
+      expect(sesionesSearchSchema.parse({ from: value, to: value })).toEqual({
+        page: 1,
+        size: 50,
+      })
+    }
+  )
+
   it('un valor inválido en la URL se descarta, no rompe la pantalla', () => {
     const parsed = sesionesSearchSchema.parse({
       port: 99999,

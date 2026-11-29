@@ -69,10 +69,16 @@ escritorio tendrían que duplicarla o levantar un servidor para usarla.
 **`analyze`**: Una sola pasada en streaming sobre el archivo: cada paquete se lee una vez, su capa IP se decodifica una vez (`parse_ip`) y alimenta sesiones (`SessionGrouper`), reglas (`RuleRunner`), nombres de sitio y línea de tiempo. La memoria no crece con el archivo. De paso deja listo el índice de posiciones de `get_packet`.
 
 
-**`session_packets`**: Paquetes de una sesión, paginados -> (lista de PacketSummary, hay_más). No guardamos los paquetes de cada sesión: `session_scan.py` guarda solo un resumen compacto (índice, ts, largos: ~24 B por paquete) de las últimas 4 sesiones consultadas y reanuda la lectura donde quedó, así las páginas siguientes no releen el pcap. Con una sesión de más de 500.000 paquetes se vuelve a releer el archivo (sin guardar). Si el archivo cambia (tamaño o fecha), el escaneo se descarta.
+**`analyze(path, rules, progress=None)`** (avance): `progress(paquetes, bytes_leídos)` se llama cada `PROGRESS_EVERY` paquetes (el primero antes de procesar nada) y una vez al final con el total, ya armado el `Analysis`; si lanza, la lectura se corta (o no se entrega nada). `check_capture` valida cabecera y tipo de enlace sin recorrer el archivo.
+
+
+**`session_packets`**: Paquetes de una sesión, paginados -> (lista de PacketSummary, hay_más). No guardamos los paquetes de cada sesión: `session_scan.py` guarda solo un resumen compacto (índice, ts, largos: ~24 B por paquete) de las últimas 4 sesiones consultadas y reanuda la lectura donde quedó, así las páginas siguientes no releen el pcap. Con una sesión de más de 500.000 paquetes se vuelve a releer su tramo (sin guardar). Si el archivo cambia (tamaño o fecha), el escaneo se descarta.
 
 
 **`session_stream`**: Conversación de una sesión TCP, reconstruida releyendo el archivo (como `session_packets`). IndexError si la sesión no existe; ValueError si no es TCP (los otros protocolos no tienen "conversación").
+
+
+**`keyed_packets`** (relectura acotada): único camino para volver a buscar paquetes de sesiones; lo usan `packets_of_sessions` (explicación, HTTP, TLS, descarga de cuerpo, export pcap), `session_stream`, la página sin escaneo y `scan_http`; `SessionScan` usa el mismo tramo. `analyze` anota en cada sesión el nº de su primer y último paquete, y la relectura salta con `iter_span` (`pcap/reader.py`) desde el punto de reanudación anterior al primero y corta en el último (con varias sesiones: del menor primero al mayor último). Se lee el archivo entero si alguna sesión no tiene esos números (`group_packets`) o si el archivo ya no coincide en tamaño y fecha con el analizado. Límite: el costo depende del tramo, no de la cantidad de paquetes de la sesión; una que cruza toda la captura se sigue leyendo entera.
 
 
 ### Notas del código
@@ -113,7 +119,7 @@ Si un extremo es multicast se etiqueta aparte («Multicast»): no es ni adentro 
 
 La flecha va del CLIENTE al SERVIDOR, no del primer paquete visto: si la captura empezó a mitad de la
 conversación el «origen» de la sesión puede estar invertido, y se corrige con la misma regla que usa la vista
-de equipos (puerto de servicio y, si no alcanza, estar afuera de la red). Es una pista, no una prueba: «interno»
+de equipos (`hosts._server_is_src`: puertos, SYN y, si no alcanzan, estar afuera de la red). Es una pista, no una prueba: «interno»
 significa dirección privada (RFC 1918, ULA, link-local, loopback); no se conoce la topología real.
 
 
@@ -126,7 +132,7 @@ tipo de consulta (A, AAAA, MX...). Sirve para ver de un vistazo a qué se conect
 NO existen (NXDOMAIN) y qué nombres parecen generados al azar.
 
 Límites (conscientes): una fila por (nombre, tipo) con topes (`MAX_ENTRIES`, listas cortas) para acotar la
-memoria; solo DNS sobre UDP (el DNS sobre TCP, DoH y DoT no se ven aquí).
+memoria; DNS sobre UDP y TCP (`protocols/dns_tcp.py`); DoH y DoT no se ven aquí.
 
 
 ### Funciones y clases
@@ -182,7 +188,14 @@ Límites: se resume por SESIÓN (no por paquete); los bytes de una sesión cuent
 **`_Acc.add`**: `service_port` y `name` solo llegan si este equipo es el SERVIDOR de la sesión; `client_service`, si es el CLIENTE.
 
 
-**`_server_is_src`**: ¿El servidor es el extremo de ORIGEN? El "origen" es quien mandó el primer paquete VISTO: si la captura empezó a mitad de la conversación está al revés. Se decide por el puerto (uno bajo, como 443, es un servicio), y si no alcanza, por la red: el que está afuera de la red local es el servidor.
+**`_server_is_src`**: ¿El servidor es el extremo de ORIGEN? El "origen" es quien mandó el primer paquete VISTO: si la captura empezó a mitad de la conversación está al revés. La usan la columna de dirección (`direction.py`), Acceso remoto, la vista de equipos y `explain.py`. Se decide, en este orden:
+
+1. Un puerto < 1024 contra uno >= 1024: el bajo es el servicio.
+2. La sesión tiene algún SYN puro (`syn_packets`): solo lo manda quien abre, así que el servidor es el destino.
+3. Un solo extremo usa un puerto de servicio alto (`HIGH_SERVICE_PORTS`: los >= 1024 de `pcap.layers.SERVICES` y de `WEB_PORTS`, más VNC 5900 y WinRM 5985/5986).
+4. La red: si solo el origen está afuera de la red local, es el servidor; si no, lo es el destino.
+
+Límites: `Session` no guarda quién mandó el SYN; si lo primero visto fue del servidor (restos de una conexión anterior con la misma 5-tupla, o paquetes desordenados) y después hay un SYN, queda al revés. Sin SYN, un cliente cuyo puerto efímero coincida con uno de la lista (NAT, sistemas viejos) puede tomarse como servidor. No se mira el SYN-ACK: entre dos equipos del mismo lado, con puertos desconocidos y empezando por el servidor, no hay cómo saberlo.
 
 
 **`_host_mac`**: La MAC solo identifica al equipo si es de la red local y de UN equipo: se descartan las de grupo (multicast y broadcast, bit 0 del primer byte) y las de equipos remotos (serían la del router).
@@ -240,8 +253,8 @@ Límites: HTTP/1.x (no HTTP/2); si faltan bytes en la captura, el intercambio se
 
 Busca HTTP en TODA la captura (no solo en una sesión): una fila por petición, con su respuesta.
 
-Para no leer el archivo una vez por sesión, se hace UNA pasada y se juntan los paquetes de las sesiones
-candidatas. Como no se puede saber si una sesión es HTTP sin mirarla, los candidatos son las de TCP a los
+Para no leer el archivo una vez por sesión, se hace UNA pasada (del primer al último paquete de las
+candidatas, ver `keyed_packets`) y se juntan los paquetes de las sesiones candidatas. Como no se puede saber si una sesión es HTTP sin mirarla, los candidatos son las de TCP a los
 puertos habituales de HTTP; para otro puerto se abre la sesión y se lee ahí. Hay topes (sesiones, bytes,
 intercambios) y se informa cuando se alcanzan.
 
@@ -301,7 +314,7 @@ seguidos pueden ser un reintento por pérdida de paquetes y no un ataque.
 **`normalize_service`**: Nombre canónico del servicio (sin distinguir mayúsculas), None si no se pidió; UnknownService si no existe.
 
 
-**`service_of`**: (servicio, puerto) si la sesión es TCP a un puerto de acceso remoto, o None. El puerto de servicio es el del destino y, si la captura empezó a mitad de la conversación (origen invertido), el del origen.
+**`service_of`**: (servicio, puerto) si la sesión es TCP a un puerto de acceso remoto, o None. El puerto del origen solo cuenta si `_server_is_src` dice que el origen es el servidor (captura empezada a mitad), así un cliente con puerto efímero 3389 o 5900 no se lista; si no, vale el del destino, que nunca se descarta (un escaneo con puerto de origen 53 sigue apareciendo). La `direction` de cada fila sale de su propio `client_ip` y `server_ip`: en esos casos ambiguos puede diferir de la columna de Sesiones.
 
 
 **`remote_access`**: Sesiones de acceso remoto agrupadas por servicio. El `id` de cada una es su posición en `sessions` (el mismo id que usa el resto de la API). `service` limita a un servicio (UnknownService si no existe).
@@ -369,7 +382,7 @@ Con TLS el contenido va cifrado, pero el SALUDO inicial viaja en claro y dice mu
   cifrado** y no se puede ver: la interfaz lo explica.
 
 JA4 sigue la especificación pública de FoxIO (BSD-3). Se implementa a mano, sin dependencias: ver las pruebas
-contra la implementación de referencia en docs/decisiones.md.
+contra la implementación de referencia en docs/decisiones.md. Licencia BSD 3-Clause: `LICENSE-JA4`.
 
 Límites: solo TCP (no QUIC); un saludo partido en segmentos se reconstruye con la sesión; la lectura de
 certificados es mínima (sujeto, emisor, validez, nombres alternativos y huella) y nunca lanza.
@@ -424,3 +437,106 @@ el certificado va cifrado) y `parse_certificates` + `parse_certificate` (regla `
 valiendo; el detector suma los suyos (12 segmentos y 64 KiB por flujo). Los mismos parsers siguen alimentando
 la vista de sesión TLS (`analyze_tls`), así que un cambio de formato aquí afecta a ambos. Detalles de umbrales,
 evidencia y falsos positivos en `backend/domain/rules/README.md`.
+
+## beacon.py
+
+Ritmo de las conversaciones de una alerta de beaconing, calculado solo a pedido (`analyze_beacon`).
+
+- **Evento:** el mismo que cuenta `BeaconingDetector` (SYN puro o datagrama UDP, sin los puertos ignorados ni lo
+  que permite la regla), de `src` a `dst:port` y solo en ese sentido, en todas las sesiones que correspondan,
+  aunque las haya iniciado el otro extremo. Las IP se comparan normalizadas.
+- Se reutilizan la ventana, la mediana/MAD y el criterio de regularidad del detector, con la regla de la alerta.
+- `at_alert` repite los eventos en orden de captura con la ventana del detector. No aplica la supresión por
+  protocolo (`max_pairs_per_port`), que mira a otros pares: la alerta consultada ya la superó.
+- `times` no se reordena: con marcas de tiempo desordenadas puede haber intervalos negativos, como en el detector.
+- **Topes:** `MAX_EVENTS` (1000) eventos analizados; `MAX_SESSIONS` (200) ids devueltos (los eventos salen de
+  todas las que coinciden); `MAX_PACKETS` (500.000) paquetes de esas conversaciones. Pasado el tope de eventos
+  solo se sigue leyendo mientras falte `at_alert`. La relectura recorre el tramo del archivo que las cubre.
+- Las estadísticas y `regular` se refieren a los eventos analizados: con `truncated` no son los de toda la captura.
+- `truncated` también si el análisis alcanzó el tope de sesiones: pueden faltar conversaciones y sus eventos.
+
+En `case_timeline.py`, los eventos de alerta llevan `id`: la posición en la lista de alertas recibida, antes de
+filtrar por equipo y ordenar.
+
+## analytics.py
+
+Agregados de la pantalla «Análisis de datos» (`build_analytics`), solo con lo que el análisis ya tiene en memoria:
+sesiones, tabla DNS y alertas. El contrato (campos, topes y tramos) está en `backend/api/README.md`.
+
+- «Externo» es el criterio de los detectores (`_is_external`: IP global y no multicast). «Local» en el mapa de
+  calor es lo que no es externo ni multicast: incluye CGNAT, loopback y la difusión `255.255.255.255`.
+- Los bytes por sentido salen de `Session.src_bytes` (los que envió el origen); el resto es `bytes - src_bytes`.
+- El puerto es `dst_port`, el destino del primer paquete visto: si la captura empezó a mitad de una conexión
+  puede ser el puerto efímero del cliente. `service` sale de `pcap.layers.SERVICES` (por número, sin protocolo).
+- Los instantes no finitos se descartan de los tramos y las duraciones.
+- Pasadas lineales sobre las sesiones; la clasificación de IP usa una caché acotada (65 536).
+
+## network.py
+
+Flujos, serie de bytes y puntos por sesión (`build_network`, `GET /api/network`; contrato en
+`backend/api/README.md`).
+
+- Cliente y servidor salen de `hosts._server_is_src` (con sus límites); `sent` se invierte junto con ellos.
+- Las alertas se ligan con el índice de `triage.py` (mismos límites: sin puerto en la evidencia no se liga).
+- «Externo», los tramos y su tope son los de `analytics.py`.
+- La serie es una aproximación: cada sesión reparte sus bytes en partes iguales por segundo de su duración
+  (con enteros y sin perder bytes). No es el instante real de cada paquete.
+- `encrypted_by_port` es una convención por puerto (`_ENCRYPTED`): puede ir otra cosa en ese puerto, y
+  STARTTLS (por ejemplo 587) cuenta como no cifrado.
+- Pasadas lineales sobre las sesiones; los topes usan `heapq`. La serie cuesta lo mismo por sesión cubra 1 o 48
+  tramos: anota los bordes y un arreglo de diferencias y redondea el acumulado al final. Con 300.000 sesiones
+  sintéticas el endpoint tardó 3 a 8 s según el caso y la carga de la máquina (antes, con todas cubriendo la captura
+  entera, 13,6 s).
+
+## triage.py
+
+`rank_conversations(sessions, alerts, rules, ioc_hits, limit, truncated)`: puntaje explicable. Pocas señales,
+todas sobre datos que el análisis ya tiene.
+
+- **`external_upload` (20):** exactamente un extremo global; el otro envió al menos 10 000 000 bytes y 5 veces lo
+  recibido (mismos umbrales que `large_upload`, pero por conversación y contando cabeceras).
+- **`remote_access_external` (15):** TCP a un puerto de `remote_access.REMOTE_PORTS` con cliente global y
+  servidor interno. Incluye intentos sin respuesta: no indica que haya iniciado sesión. Usa
+  `lateral.oriented` (solo puertos de `REMOTE_PORTS`), la misma que el grafo interno y Acceso remoto: el puerto
+  de origen solo cuenta si `_server_is_src` (puertos, SYN, red) dice que el origen es el servidor.
+- **`ioc` (40):** el mismo cruce que usa el informe (`_ioc_by_session`).
+- **Sin señal de RST o reintentos:** por conversación el RST es un cierre habitual y los SYN reenviados suelen
+  ser un servicio caído; sumarían ruido. Los patrones masivos ya llegan como alertas (escaneo, SYN flood).
+- Una subida o un acceso que además disparó una alerta suma las dos partes; cada una se ve en `parts`.
+
+**Correspondencia alerta-conversación** (una alerta no tiene `session_id`; hay que cumplir todo):
+
+1. Equipos: cliente = `alert.src_ip`; servidor = `alert.dst_ip` o los de `sample_hosts` / `first_destination`.
+   La sesión puede estar vista al revés (habló primero el servidor): se compara el puerto del lado servidor.
+2. Puerto del lado servidor: `destination_port`, `port`, `server_port`, `sample_ports` o `ports`. En las reglas
+   DNS es el 53; ICMP no tiene. Sin puerto, la alerta no se atribuye a nada.
+3. Protocolo: el del detector; en beaconing y reglas de usuario, el de la evidencia (si dice `any`, TCP o UDP).
+4. Momento: si la dispara un paquete (FTP, DNS sospechoso, resolver raro, JA4, certificado, User-Agent), la
+   sesión que contiene `first_ts`. En escaneo, barrido, SMB lateral y DGA, las que tocan
+   `[first_ts, first_ts + window_seconds]`. En el resto, las que no terminaron antes de `first_ts`.
+
+Límites: `sample_ports` y `sample_hosts` son muestras (hasta 20 y 10-20), lo que quede fuera no suma; en SYN
+flood solo se atribuye al origen que nombra la alerta; en subidas grandes, las sesiones que sumaron al umbral y
+terminaron antes de la alerta no suman; en patrones sin ventana, una conversación posterior legítima entre los
+mismos equipos y puerto también suma. Varias alertas de una regla suman una vez.
+
+Costo: las alertas se indexan por (cliente, servidor, puerto) y se cuentan con búsqueda binaria; las partes se
+arman solo para las `limit` devueltas (`heapq.nsmallest`). Medido con 500 000 sesiones sintéticas (mejor de 3,
+una máquina): sin señales 0,17 s; todas con puntaje e IP distintas 3,9 s y pico 11 MB; 20 000 alertas sobre un
+par 1,4 s. Con una lista de indicadores que coincide con todas, `_ioc_by_session` (que ya existía) agregó 6,8 s.
+
+## lateral.py
+
+`lateral_graph(sessions, truncated)`: aristas TCP entre dos equipos internos (privados o link-local; sin
+multicast, loopback, 0.0.0.0 ni 255.255.255.255) a 445/139, 3389, 5985/5986, 22 y 389/636.
+
+- `oriented` es la única regla de orientación (la usan el grafo, el puntaje y Acceso remoto): el puerto de la
+  lista en el origen solo cuenta si `hosts._server_is_src` dice que el origen es el servidor (puerto < 1024, SYN,
+  puerto de servicio alto, red); si no, vale el puerto de destino. Un SYN desde un cliente con puerto de origen
+  3389 o 5985 no lo vuelve servidor. Valen los límites de `_server_is_src`.
+- Se cuentan intentos, respondidos o no: un escaneo al 445 también dibuja aristas.
+- `first_ts` es la primera conexión **observada** en esta captura: no prueba el primer salto.
+- Topes `MAX_EDGES` (500) y `MAX_NODES` (200): quedan las aristas más tempranas; una que no entra por nodos se
+  omite y las siguientes entre nodos ya presentes sí entran.
+- Con 500 000 aristas distintas: 3,8 s y pico 122 MB; sin candidatas, 0,07 s.
+- La broadcast dirigida de una subred no se reconoce sin la máscara (TCP no la usa).

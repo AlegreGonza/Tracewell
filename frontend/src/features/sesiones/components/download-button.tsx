@@ -10,10 +10,19 @@ type Props = {
   label: string
   /** Si se pasa, pide confirmación con este texto antes de descargar. */
   confirm?: string
+  confirmTitle?: string
+  confirmText?: string
 }
 
 /** Descarga con ticket de un solo uso (un <a download> no puede mandar el token). */
-export function DownloadButton({ url, filename, label, confirm }: Props) {
+export function DownloadButton({
+  url,
+  filename,
+  label,
+  confirm,
+  confirmTitle = '¿Descargar este archivo?',
+  confirmText = 'Descargar',
+}: Props) {
   const ticket = useDownloadUrl()
   const [asking, setAsking] = useState(false)
 
@@ -46,10 +55,10 @@ export function DownloadButton({ url, filename, label, confirm }: Props) {
         <ConfirmDialog
           open={asking}
           onOpenChange={setAsking}
-          title='¿Descargar este archivo?'
+          title={confirmTitle}
           desc={confirm}
           cancelBtnText='Cancelar'
-          confirmText='Descargar'
+          confirmText={confirmText}
           destructive
           handleConfirm={start}
         />

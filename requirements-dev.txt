@@ -7,3 +7,4 @@ ruff>=0.17.6,<0.18  # linter: `ruff check backend main.py` (ver pyproject.toml)
 bandit>=1.8,<2  # seguridad estática: `bandit -r backend main.py -ll -c pyproject.toml` (ver verificar.ps1)
 pip-audit>=2.9,<3  # vulnerabilidades conocidas en las dependencias fijadas (requirements.lock)
 cyclonedx-bom>=7,<8  # SBOM CycloneDX (`cyclonedx-py requirements`), lo usa el CI
+hypothesis==6.155.7  # test diferencial de fast_flow contra dpkt; 6.155.7: ultima en Python puro (sin binarios)

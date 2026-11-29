@@ -38,7 +38,7 @@ def alerts_of(tmp_path, packets, rules):
 def test_la_regla_del_repo_carga_y_tiene_guia():
     (rule,) = brute_rules()
     assert rule.detector == "brute_force" and rule.mitre_technique == "T1110"
-    assert rule.false_positives and rule.investigation_steps and "22" in rule.wireshark_filter
+    assert rule.false_positives and rule.investigation_steps and "tcp.flags.syn==1" in rule.wireshark_filter
 
 
 @pytest.mark.parametrize("port,service", [(22, "SSH"), (3389, "RDP")])
@@ -48,6 +48,44 @@ def test_muchos_intentos_a_ssh_o_rdp_alertan(tmp_path, port, service):
     a = alerts[0]
     assert (a.src_ip, a.dst_ip, a.rule_id) == (ATTACKER, VICTIM, "brute_force_remote")
     assert a.evidence["service"] == service and a.evidence["attempts"] == 10
+
+
+def greetings(dport, client=b"SSH-2.0-c\r\n", server=b"SSH-2.0-s\r\n"):
+    """Saludos de la primera conexión de `attempts`; None omite ese lado."""
+    out = []
+    if client is not None:
+        out.append(tcp(1000.1, src=ATTACKER, dst=VICTIM, sport=40000, dport=dport, flags=ACK, payload=client))
+    if server is not None:
+        out.append(tcp(1000.2, src=VICTIM, dst=ATTACKER, sport=dport, dport=40000, flags=ACK, payload=server))
+    return out
+
+
+def with_greetings(n, dport=2222, **kw):
+    return sorted(attempts(n, dport=dport) + greetings(dport, **kw), key=lambda p: p.ts)
+
+
+@pytest.mark.parametrize("kw", [{}, {"client": b"ssh-2.0-c\r\n", "server": b"Ssh-2.0-s\r\n"}])
+def test_ssh_en_otro_puerto_se_reconoce_por_el_saludo(tmp_path, kw):
+    (a,) = alerts_of(tmp_path, with_greetings(11, **kw), brute_rules())
+    assert a.evidence["service"] == "SSH" and a.evidence["destination_port"] == 2222
+    assert a.evidence["attempts"] == 10
+
+
+def test_ssh_en_otro_puerto_no_cuenta_el_intento_anterior_al_saludo(tmp_path):
+    assert alerts_of(tmp_path, with_greetings(10), brute_rules()) == []
+
+
+@pytest.mark.parametrize("kw", [
+    {"client": None}, {"server": None}, {"client": b"GET / HTTP/1.1"}, {"server": b"220 SSH-no"},
+])
+def test_sin_saludo_ssh_en_ambos_lados_otro_puerto_no_alerta(tmp_path, kw):
+    assert alerts_of(tmp_path, with_greetings(18, **kw), brute_rules()) == []
+
+
+def test_saludos_de_conexiones_distintas_no_se_combinan(tmp_path):
+    other = tcp(1000.2, src=VICTIM, dst=ATTACKER, sport=2222, dport=49999, flags=ACK, payload=b"SSH-2.0-s")
+    packets = sorted(with_greetings(18, server=None) + [other], key=lambda p: p.ts)
+    assert alerts_of(tmp_path, packets, brute_rules()) == []
 
 
 def test_pocos_intentos_no_alertan(tmp_path):

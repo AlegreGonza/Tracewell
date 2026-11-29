@@ -8,6 +8,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { GlossaryArt } from '@/components/glossary-art'
 
 type GlossaryProps = {
   open: boolean
@@ -52,7 +53,10 @@ export function Glossary({ open, onOpenChange }: GlossaryProps) {
               {items.map(([term, text]) => (
                 <div key={term}>
                   <dt className='text-sm font-medium'>{term}</dt>
-                  <dd className='text-sm text-muted-foreground'>{text}</dd>
+                  <dd className='text-sm text-muted-foreground'>
+                    {text}
+                    <GlossaryArt term={term} />
+                  </dd>
                 </div>
               ))}
             </dl>

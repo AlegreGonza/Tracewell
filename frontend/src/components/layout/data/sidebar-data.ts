@@ -3,15 +3,19 @@ import {
   Activity,
   AlertTriangle,
   Cable,
+  ChartColumn,
+  FileDown,
   History,
   LayoutDashboard,
   PlugZap,
   FolderOpen,
+  ListChecks,
   ListTree,
   Monitor,
   Network,
   Ruler,
   ScanSearch,
+  Waypoints,
 } from 'lucide-react'
 import { type SidebarData } from '../types'
 
@@ -33,12 +37,24 @@ export const sidebarData: SidebarData = {
         },
         { title: 'Equipos', url: '/capturas/equipos', icon: Network },
         { title: 'DNS y HTTP', url: '/capturas/trafico', icon: Activity },
+        {
+          title: 'Archivos transferidos',
+          url: '/capturas/archivos',
+          icon: FileDown,
+        },
         { title: 'Acceso remoto', url: '/capturas/remoto', icon: PlugZap },
         {
           title: 'Cronología del caso',
           url: '/capturas/cronologia',
           icon: History,
         },
+        {
+          title: 'Análisis de datos',
+          url: '/capturas/analisis',
+          icon: ChartColumn,
+        },
+        { title: 'Triaje', url: '/capturas/triaje', icon: ListChecks },
+        { title: 'Ver la red', url: '/capturas/red', icon: Waypoints },
         { title: 'Sesiones', url: '/capturas/sesiones', icon: ListTree },
         {
           title: 'Indicadores (IOC)',

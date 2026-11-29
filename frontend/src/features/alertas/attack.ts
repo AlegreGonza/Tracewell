@@ -59,6 +59,69 @@ const TACTICS: readonly Tactic[] = [
   },
 ]
 
+const mitre = (technique: string, name: string, tactic: string) => ({
+  technique,
+  name,
+  tactic,
+})
+
+// `/api/rules` no trae MITRE: copia de `rules/*.yaml`, que un test compara.
+export const RULE_TECHNIQUES: Readonly<
+  Record<string, ReturnType<typeof mitre>>
+> = {
+  beaconing: mitre(
+    'T1071',
+    'Application Layer Protocol',
+    'Command and Control'
+  ),
+  brute_force_remote: mitre('T1110', 'Brute Force', 'Credential Access'),
+  dga_nxdomain: mitre(
+    'T1568.002',
+    'Dynamic Resolution: Domain Generation Algorithms',
+    'Command and Control'
+  ),
+  dns_suspicious: mitre(
+    'T1071.004',
+    'Application Layer Protocol: DNS',
+    'Command and Control'
+  ),
+  dns_unusual_resolver: mitre(
+    'T1071.004',
+    'Application Layer Protocol: DNS',
+    'Command and Control'
+  ),
+  ftp_cleartext: mitre('T1040', 'Network Sniffing', 'Credential Access'),
+  host_sweep: mitre('T1046', 'Network Service Discovery', 'Discovery'),
+  icmp_tunnel: mitre(
+    'T1095',
+    'Non-Application Layer Protocol',
+    'Command and Control'
+  ),
+  large_upload: mitre(
+    'T1048',
+    'Exfiltration Over Alternative Protocol',
+    'Exfiltration'
+  ),
+  malicious_ja4: mitre('T1573', 'Encrypted Channel', 'Command and Control'),
+  port_scan: mitre('T1046', 'Network Service Discovery', 'Discovery'),
+  smb_rpc_lateral: mitre('T1021', 'Remote Services', 'Lateral Movement'),
+  suspicious_ports: mitre('T1571', 'Non-Standard Port', 'Command and Control'),
+  syn_flood: mitre('T1498', 'Network Denial of Service', 'Impact'),
+  tls_certificate: mitre('T1573', 'Encrypted Channel', 'Command and Control'),
+  user_agent_scanner: mitre(
+    'T1595.002',
+    'Active Scanning: Vulnerability Scanning',
+    'Reconnaissance'
+  ),
+  user_agent_script: mitre(
+    'T1071.001',
+    'Application Layer Protocol: Web Protocols',
+    'Command and Control'
+  ),
+}
+
+type LoadedRule = { id: string; name: string; custom?: boolean }
+
 /** Clave de la columna para alertas sin táctica. */
 export const NO_TACTIC = ''
 /** Clave de la técnica para alertas sin técnica. */
@@ -72,14 +135,17 @@ export function techniqueUrl(id: string): string {
   return `https://attack.mitre.org/techniques/${id.replace('.', '/')}/`
 }
 
-type TechniqueGroup = {
+export type TechniqueGroup = {
   id: string
   name: string
   count: number
-  severity: Severity
+  /** null = ninguna alerta: solo hay una regla cargada para la técnica. */
+  severity: Severity | null
+  /** Nombres de las reglas cargadas o disparadas de esta técnica. */
+  rules: string[]
 }
 
-type TacticColumn = {
+export type TacticColumn = {
   /** Clave de filtro: el nombre en inglés ('' = sin táctica). */
   key: string
   label: string
@@ -95,24 +161,51 @@ function techniqueName(name: string | null | undefined, id: string) {
   return name?.trim() || id || 'Sin técnica'
 }
 
-/** Agrupa las alertas por táctica y técnica; una táctica desconocida no se pierde. */
-export function buildAttackColumns(alerts: readonly Alert[]): TacticColumn[] {
+/** Agrupa alertas y reglas por táctica y técnica; una táctica desconocida no se pierde. */
+export function buildAttackColumns(
+  alerts: readonly Alert[],
+  rules: readonly LoadedRule[] = []
+): TacticColumn[] {
   const byTactic = new Map<string, Map<string, TechniqueGroup>>()
-  for (const a of alerts) {
-    const tactic = a.mitre_tactic ?? NO_TACTIC
-    const id = a.mitre_technique ?? NO_TECHNIQUE
+  const group = (
+    tactic: string,
+    id: string,
+    name: string | null | undefined
+  ) => {
     const techniques = byTactic.get(tactic) ?? new Map<string, TechniqueGroup>()
     byTactic.set(tactic, techniques)
-    const t = techniques.get(id) ?? {
+    const t: TechniqueGroup = techniques.get(id) ?? {
       id,
-      name: techniqueName(a.mitre_name, id),
+      name: techniqueName(name, id),
       count: 0,
-      severity: a.severity,
+      severity: null,
+      rules: [],
     }
     techniques.set(id, t)
+    return t
+  }
+  const addRule = (t: TechniqueGroup, name: string) => {
+    if (!t.rules.includes(name)) t.rules.push(name)
+  }
+  for (const a of alerts) {
+    const t = group(
+      a.mitre_tactic ?? NO_TACTIC,
+      a.mitre_technique ?? NO_TECHNIQUE,
+      a.mitre_name
+    )
     t.count += 1
     if (severityRank(a.severity) > severityRank(t.severity)) {
       t.severity = a.severity
+    }
+    addRule(t, a.name)
+  }
+  // Una regla que ya disparó queda donde la pone su alerta, que manda sobre el catálogo.
+  const fired = new Set(alerts.map((a) => a.rule_id))
+  for (const r of rules) {
+    const known =
+      r.custom || fired.has(r.id) ? undefined : RULE_TECHNIQUES[r.id]
+    if (known) {
+      addRule(group(known.tactic, known.technique, known.name), r.name)
     }
   }
 
@@ -144,19 +237,24 @@ export function buildAttackColumns(alerts: readonly Alert[]): TacticColumn[] {
     if (canonical.has(key)) continue
     columns.push(
       key === NO_TACTIC
-        ? build(key, 'Sin táctica', 'Alertas cuya regla no declara táctica.', false)
+        ? build(
+            key,
+            'Sin táctica',
+            'Alertas cuya regla no declara táctica.',
+            false
+          )
         : build(key, key, 'Táctica que Tracewell no conoce todavía.', false)
     )
   }
   return columns
 }
 
-/** Cada alerta se identifica por su regla (y un #n si la regla se repite). */
-export function alertKeys(alerts: readonly Alert[]): string[] {
-  const seen = new Map<string, number>()
-  return alerts.map((a) => {
-    const n = seen.get(a.rule_id) ?? 0
-    seen.set(a.rule_id, n + 1)
-    return n === 0 ? a.rule_id : `${a.rule_id}#${n}`
-  })
+/** La alerta que pide la URL: por id o, en enlaces viejos, por regla (#n si se repite). */
+export function findAlert(
+  alerts: readonly Alert[],
+  ref: number | string | undefined
+): Alert | undefined {
+  if (typeof ref !== 'string') return alerts.find((a) => a.id === ref)
+  const [rule, n = '0'] = ref.split('#')
+  return alerts.filter((a) => a.rule_id === rule)[Number(n)]
 }

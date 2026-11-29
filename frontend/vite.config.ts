@@ -14,7 +14,8 @@ export default defineConfig({
   plugins: [
     tanstackRouter({
       target: 'react',
-      autoCodeSplitting: true,
+      // En los tests, cargar cada ruta aparte las hace pasar el tope de espera.
+      autoCodeSplitting: !process.env.VITEST,
     }),
     react(),
     tailwindcss(),

@@ -190,7 +190,7 @@ def test_mutaciones_de_paquetes_validos_no_lanzan():
 
 def test_dissect_defiende_ante_excepcion_interna(monkeypatch):
     """Si algo inesperado revienta en _walk, queda una capa 'Error' y no se propaga."""
-    def boom(d, layers):
+    def boom(d, layers, linktype):
         layers.append(L._layer("Ethernet", 0, 1, []))
         raise struct.error("x")
     monkeypatch.setattr(L, "_walk", boom)
@@ -198,7 +198,7 @@ def test_dissect_defiende_ante_excepcion_interna(monkeypatch):
     assert [x["name"] for x in ls] == ["Ethernet", "Error"]
     assert ls[1]["start"] == ls[1]["end"] == 3 and ls[1]["note"]
     for exc in (ValueError, IndexError, OSError):
-        monkeypatch.setattr(L, "_walk", lambda d, layers, e=exc: (_ for _ in ()).throw(e("x")))
+        monkeypatch.setattr(L, "_walk", lambda d, layers, linktype, e=exc: (_ for _ in ()).throw(e("x")))
         assert dissect(b"")[-1]["name"] == "Error"
 
 

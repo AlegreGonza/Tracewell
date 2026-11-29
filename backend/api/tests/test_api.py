@@ -1,6 +1,7 @@
 """Tests de la API HTTP (sin red ni captura real). No cubre /api/live/* ni /api/interfaces."""
 import json
 import shutil
+import io
 import socket
 import tomllib
 from urllib.parse import quote
@@ -165,7 +166,7 @@ def test_analyze_errores_no_filtran_ruta(client, tmp_path, kind):
         p = base / "b.pcap"
         p.write_bytes(b"xx" * 100)
     else:
-        p = make_pcap(base / "l.pcap", linktype=101)
+        p = make_pcap(base / "l.pcap", linktype=105)
     r = client.post("/api/analyze", json={"path": str(p)})
     assert r.status_code in (400, 404, 422)
     assert "carpeta_secreta_usuario" not in r.text
@@ -174,7 +175,7 @@ def test_analyze_errores_no_filtran_ruta(client, tmp_path, kind):
 
 
 def test_analyze_linktype_no_ethernet_422(client, tmp_path):
-    p = make_pcap(tmp_path / "raw.pcap", linktype=101, frames=[b"\x45" + b"\x00" * 30])
+    p = make_pcap(tmp_path / "raw.pcap", linktype=105, frames=[b"\x45" + b"\x00" * 30])
     r = client.post("/api/analyze", json={"path": str(p)})
     assert r.status_code == 422
     assert r.json()["detail"]
@@ -519,3 +520,15 @@ def test_fuzz_analyze_path(client, val):
 def test_fuzz_sin_analisis(client):
     for val in RAROS:
         _no_500(client.get("/api/sessions", params={"ip": val}), "s")
+
+
+def test_pcap_de_sesion_en_captura_ip_cruda_exporta_los_bytes_originales(client, tmp_path, monkeypatch):
+    raw = _udp_eth()[14:]
+    p = make_pcap(tmp_path / "raw.pcap", linktype=101, frames=[raw])
+    monkeypatch.setenv("TRACEWELL_ALLOWED_DIRS", str(tmp_path))
+    assert client.post("/api/analyze", json={"path": str(p)}).status_code == 200
+
+    r = client.get("/api/sessions/0/pcap")
+
+    reader = dpkt.pcap.Reader(io.BytesIO(r.content))
+    assert (reader.datalink(), [data for _, data in reader]) == (101, [raw])

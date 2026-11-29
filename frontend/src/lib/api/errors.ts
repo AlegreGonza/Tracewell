@@ -24,5 +24,7 @@ export function isAbort(error: unknown): boolean {
 export function notifyError(error: unknown): void {
   if (isAbort(error)) return
   const message = errorMessage(error)
-  toast.error(message, { id: `api-error:${message}` })
+  const superseded = error instanceof ApiError && error.isSuperseded
+  const show = superseded ? toast.info : toast.error
+  show(message, { id: `api-error:${message}` })
 }

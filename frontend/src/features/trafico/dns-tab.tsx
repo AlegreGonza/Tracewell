@@ -1,8 +1,6 @@
 import { useState } from 'react'
 import { useDns } from '@/lib/api/queries'
 import { formatTime } from '@/lib/format'
-import { HelpTip } from '@/components/help-tip'
-import { QueryBoundary } from '@/components/query-boundary'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -14,6 +12,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { HelpTip } from '@/components/help-tip'
+import { QueryBoundary } from '@/components/query-boundary'
 
 const n = (v: number) => v.toLocaleString('es-AR')
 const NUM = 'text-end tabular-nums'
@@ -34,8 +34,9 @@ export function DnsTab() {
         <HelpTip topic='dns' />
         {query.data && (
           <span className='text-sm text-muted-foreground'>
-            {n(query.data.summary.names)} nombres · {n(query.data.summary.queries)}{' '}
-            consultas · {n(query.data.summary.nxdomain)} NXDOMAIN ·{' '}
+            {n(query.data.summary.names)} nombres ·{' '}
+            {n(query.data.summary.queries)} consultas ·{' '}
+            {n(query.data.summary.nxdomain)} NXDOMAIN ·{' '}
             {n(query.data.summary.flagged)} con pistas
           </span>
         )}
@@ -65,7 +66,9 @@ export function DnsTab() {
         isEmpty={(d) => d.items.length === 0}
         empty={
           <p className='text-sm text-muted-foreground'>
-            {applied ? 'Ningún nombre coincide.' : 'La captura no tiene consultas DNS.'}
+            {applied
+              ? 'Ningún nombre coincide.'
+              : 'La captura no tiene consultas DNS.'}
           </p>
         }
       >
@@ -96,7 +99,9 @@ export function DnsTab() {
                     key={`${r.name}|${r.qtype}`}
                     title={`Visto de ${formatTime(r.first_ts)} a ${formatTime(r.last_ts)}`}
                   >
-                    <TableCell className='font-mono break-all'>{r.name}</TableCell>
+                    <TableCell className='font-mono break-all'>
+                      {r.name}
+                    </TableCell>
                     <TableCell className='font-mono'>{r.qtype}</TableCell>
                     <TableCell className={NUM}>{n(r.queries)}</TableCell>
                     <TableCell className={NUM}>{n(r.responses)}</TableCell>
@@ -112,7 +117,11 @@ export function DnsTab() {
                     <TableCell>
                       <div className='flex flex-col items-start gap-1'>
                         {r.hints.map((h) => (
-                          <Badge key={h} variant='outline' className='whitespace-normal'>
+                          <Badge
+                            key={h}
+                            variant='outline'
+                            className='whitespace-normal'
+                          >
                             {h}
                           </Badge>
                         ))}

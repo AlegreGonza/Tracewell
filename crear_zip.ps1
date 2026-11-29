@@ -27,7 +27,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $Files = @(
     "main.py", "pyproject.toml", "requirements.txt", "requirements.lock", "README.md",
     "instalar.ps1", "instalar.sh", "iniciar.ps1", "iniciar.sh",
-    "samples\demo.pcap"
+    "samples\demo.pcap", "LICENSE", "LICENSE-JA4"
 )
 $Dirs = @("backend", "rules", "docs", "frontend\dist")
 $SkipDirNames = @("tests", "__pycache__", ".pytest_cache", ".mypy_cache", "node_modules", ".venv")

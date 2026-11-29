@@ -1,7 +1,8 @@
 """Controlador de «triage»"""
 from __future__ import annotations
 
-from backend.controllers.state import Ctx, _session_id
+from backend.controllers.state import Ctx, _session_id, current
+from backend.domain.analysis.triage import rank_conversations
 from backend.domain.rules.iocs import IocSet
 from typing import Dict, List
 
@@ -45,6 +46,13 @@ def _ioc_summary(ctx: Ctx) -> dict:
         "domains": len(ioc.domains),
         "sessions": len(_ioc_by_session(ctx, a)) if a is not None else 0,
     }
+
+
+def _triage_ranking(ctx: Ctx, limit: int) -> dict:
+    """Conversaciones del análisis actual ordenadas por puntaje explicable."""
+    a = current(ctx)
+    return rank_conversations(a.result.sessions, a.alerts, a.rules, _ioc_by_session(ctx, a),
+                              limit, a.result.truncated)
 
 
 def _report_extras(ctx: Ctx, a) -> Dict[int, dict]:

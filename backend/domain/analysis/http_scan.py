@@ -4,10 +4,10 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Any, Dict, List
 
+from backend.domain.analysis.analyzer import keyed_packets
 from backend.domain.analysis.http import http_exchanges
 from backend.domain.analysis.stream import raw_directions
-from backend.domain.pcap.reader import Packet, iter_packets
-from backend.domain.sessions.grouper import packet_session_key
+from backend.domain.pcap.reader import Packet
 
 HTTP_PORTS = (80, 8000, 8008, 8080, 8888, 3128, 5000)
 MAX_SESSIONS = 200
@@ -26,23 +26,21 @@ def candidate_sessions(analysis) -> List[tuple]:
     return out
 
 
-def _collect(analysis, wanted: Dict[Any, Any]):
+def _collect(analysis, sessions):
     packets: Dict[Any, List[Packet]] = defaultdict(list)
     total = 0
-    for pkt in iter_packets(analysis.path):
-        key = packet_session_key(pkt)
-        if key in wanted:
-            total += len(pkt.data)
-            if total > MAX_BYTES:
-                return packets, True
-            packets[key].append(pkt)
+    for _, key, pkt in keyed_packets(analysis, sessions):
+        total += len(pkt.data)
+        if total > MAX_BYTES:
+            return packets, True
+        packets[key].append(pkt)
     return packets, False
 
 
 def scan_http(analysis) -> Dict[str, Any]:
     """{'scanned', 'capped', 'items': [...]} de las sesiones candidatas."""
     candidates = candidate_sessions(analysis)
-    packets, capped = _collect(analysis, {s.key: i for i, s in candidates})
+    packets, capped = _collect(analysis, [s for _, s in candidates])
     items: List[Dict[str, Any]] = []
     cut = 0  # sesiones cuyo flujo se recortó por el tope de bytes o de paquetes
     for sid, s in candidates:

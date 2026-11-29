@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { buildAttackColumns } from '@/features/alertas/attack'
 import { GLOSSARY, HELP } from './help'
 
 describe('HELP', () => {
@@ -36,6 +37,18 @@ describe('HELP', () => {
     ]) {
       expect(HELP[id], id).toBeDefined()
     }
+  })
+})
+
+describe('HELP.attack', () => {
+  it('test_ayuda_de_la_matriz_nombra_todas_las_tacticas_y_como_se_marcan', () => {
+    const text = HELP.attack.text.toLowerCase()
+
+    for (const column of buildAttackColumns([])) {
+      expect(text).toContain(column.label.toLowerCase())
+    }
+    expect(text).toContain('activa')
+    expect(text).not.toContain('ilumin')
   })
 })
 

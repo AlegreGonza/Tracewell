@@ -1,12 +1,9 @@
 import { useState } from 'react'
-import { Link } from '@tanstack/react-router'
 import { type z } from 'zod'
-import { type remoteAccessSchema } from '@/lib/api/schemas'
+import { Link } from '@tanstack/react-router'
 import { useRemoteAccess } from '@/lib/api/queries'
+import { type remoteAccessSchema } from '@/lib/api/schemas'
 import { formatBytes, formatTime } from '@/lib/format'
-import { RequireCapture } from '@/components/empty-capture'
-import { Page } from '@/components/page'
-import { QueryBoundary } from '@/components/query-boundary'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   Table,
@@ -16,6 +13,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { RequireCapture } from '@/components/empty-capture'
+import { Page } from '@/components/page'
+import { QueryBoundary } from '@/components/query-boundary'
 import { NativeSelect } from '@/features/equipos/components/native-select'
 
 const SERVICES = ['SSH', 'Telnet', 'SMB', 'RDP', 'WinRM', 'VNC']
@@ -35,9 +35,9 @@ function GroupTable({ group }: { group: Group }) {
         </span>
       </h3>
       <p className='text-sm text-muted-foreground'>
-        {n(group.sessions)} sesiones · {n(group.clients)} cliente(s) · {n(group.servers)}{' '}
-        servidor(es) · {n(group.with_rst)} con RST · {n(group.retries)} reintento(s) ·{' '}
-        {formatBytes(group.bytes)}
+        {n(group.sessions)} sesiones · {n(group.clients)} cliente(s) ·{' '}
+        {n(group.servers)} servidor(es) · {n(group.with_rst)} con RST ·{' '}
+        {n(group.retries)} reintento(s) · {formatBytes(group.bytes)}
       </p>
       <div className='overflow-x-auto rounded-md border'>
         <Table aria-label={`Sesiones ${group.service}`}>
@@ -66,7 +66,11 @@ function GroupTable({ group }: { group: Group }) {
             {group.items.map((i) => (
               <TableRow
                 key={i.id}
-                className={i.rst_packets || i.syn_retries ? 'bg-sev-medium/10' : undefined}
+                className={
+                  i.rst_packets || i.syn_retries
+                    ? 'bg-sev-medium/10'
+                    : undefined
+                }
               >
                 <TableCell className='font-mono'>
                   <Link
@@ -102,8 +106,8 @@ function GroupTable({ group }: { group: Group }) {
       {group.truncated && (
         <Alert role='note'>
           <AlertDescription>
-            Se muestran las primeras {group.items.length} sesiones; el resumen cuenta
-            todas.
+            Se muestran las primeras {group.items.length} sesiones; el resumen
+            cuenta todas.
           </AlertDescription>
         </Alert>
       )}
@@ -129,18 +133,18 @@ function RemotoContent() {
         ))}
       </NativeSelect>
       <p className='text-sm text-muted-foreground'>
-        Conexiones a SSH (22), Telnet (23), SMB (445), RDP (3389), WinRM (5985/5986) y
-        VNC (5900). Un RST o varios SYN seguidos pueden indicar un acceso rechazado o
-        reintentos (por ejemplo, fuerza bruta), pero también un puerto cerrado o
-        pérdida de paquetes.
+        Conexiones a SSH (22), Telnet (23), SMB (445), RDP (3389), WinRM
+        (5985/5986) y VNC (5900). Un RST o varios SYN seguidos pueden indicar un
+        acceso rechazado o reintentos (por ejemplo, fuerza bruta), pero también
+        un puerto cerrado o pérdida de paquetes.
       </p>
       <QueryBoundary
         query={query}
         isEmpty={(d) => d.total === 0}
         empty={
           <p className='text-sm text-muted-foreground'>
-            No hay conexiones de acceso remoto{service ? ` por ${service}` : ''} en esta
-            captura.
+            No hay conexiones de acceso remoto{service ? ` por ${service}` : ''}{' '}
+            en esta captura.
           </p>
         }
       >
@@ -158,7 +162,10 @@ function RemotoContent() {
 
 export function Remoto() {
   return (
-    <Page title='Acceso remoto' description='RDP, SSH, VNC y similares en la captura.'>
+    <Page
+      title='Acceso remoto'
+      description='RDP, SSH, VNC y similares en la captura.'
+    >
       <RequireCapture>
         <RemotoContent />
       </RequireCapture>

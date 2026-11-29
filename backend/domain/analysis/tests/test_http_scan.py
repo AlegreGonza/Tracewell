@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import backend.domain.analysis.analyzer as analyzer_mod
 import backend.domain.analysis.http_scan as HS
 import backend.domain.analysis.stream as S
 from backend.domain.analysis.analyzer import analyze
@@ -113,8 +114,8 @@ def test_scan_http_una_pasada_items_con_sesion_y_extremos(tmp_path):
 def test_scan_http_lee_el_archivo_una_sola_vez(tmp_path, monkeypatch):
     a = pcap_with(tmp_path, conversation(turns=[("c", req()), ("s", resp(200, body=b"x"))]), conversation(cport=40001, turns=[("c", req()), ("s", resp(200, body=b"y"))], c_isn=9))
     opened = []
-    real = HS.iter_packets
-    monkeypatch.setattr(HS, "iter_packets", lambda p: opened.append(p) or real(p))
+    real = analyzer_mod.iter_span
+    monkeypatch.setattr(analyzer_mod, "iter_span", lambda *a: opened.append(a) or real(*a))
     scan_http(a)
     assert len(opened) == 1
 

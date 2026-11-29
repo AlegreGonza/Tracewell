@@ -1,20 +1,22 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api/client'
+import { useSaveNote } from '@/lib/api/mutations'
+import { useExplain } from '@/lib/api/queries'
+import { type Session } from '@/lib/api/schemas'
 import {
   formatBytes,
   formatDuration,
   formatEndpoint,
   formatTime,
 } from '@/lib/format'
-import { useSaveNote } from '@/lib/api/mutations'
-import { useExplain } from '@/lib/api/queries'
-import { type Session } from '@/lib/api/schemas'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { DohHint, QuicDetail } from '@/components/encrypted'
+import { geoText, GeoNotes } from '@/components/geo'
 import { QueryBoundary } from '@/components/query-boundary'
 import { CardSkeleton } from '@/components/skeletons'
 import { CopyFilterButton } from './copy-filter-button'
@@ -186,6 +188,16 @@ export function TabResumen({ session }: { session: Session }) {
         <Field label='Bytes'>{formatBytes(session.bytes)}</Field>
         <Field label='Duración'>{formatDuration(session.duration)}</Field>
         <Field label='Inicio'>{formatTime(session.first_ts)}</Field>
+        {session.src_geo && (
+          <Field label='País y red del origen'>
+            {geoText(session.src_geo)}
+          </Field>
+        )}
+        {session.dst_geo && (
+          <Field label='País y red del destino'>
+            {geoText(session.dst_geo)}
+          </Field>
+        )}
         {session.direction && (
           <Field label='Dirección'>{session.direction}</Field>
         )}
@@ -210,6 +222,10 @@ export function TabResumen({ session }: { session: Session }) {
           </Field>
         )}
       </dl>
+
+      {(session.src_geo || session.dst_geo) && <GeoNotes />}
+      {session.quic && <QuicDetail quic={session.quic} />}
+      {session.doh && <DohHint doh={session.doh} />}
 
       {ioc.length > 0 && (
         <Alert>

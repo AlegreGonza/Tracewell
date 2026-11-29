@@ -14,6 +14,8 @@ const PANTALLAS = [
   ['/capturas/sesiones', 'Sesiones'],
   ['/capturas/indicadores', 'Indicadores (IOC)'],
   ['/capturas/reglas', 'Reglas'],
+  ['/capturas/triaje', 'Triaje'],
+  ['/capturas/red', 'Ver la red'],
 ] as const
 
 describe('rutas de captura', () => {
@@ -173,5 +175,18 @@ describe('Ctrl+K', () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toBe('/capturas/alertas')
     )
+  })
+
+  it('test_glosario_desde_el_menu_se_abre_en_un_panel', async () => {
+    const user = userEvent.setup()
+    await renderRoute('/')
+    await screen.findByRole('heading', { level: 1, name: 'Abrir captura' })
+    await user.keyboard('{Control>}k{/Control}')
+
+    await user.click(await screen.findByRole('option', { name: 'Glosario' }))
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Glosario' })
+    ).toBeInTheDocument()
   })
 })

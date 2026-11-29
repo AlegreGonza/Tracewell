@@ -28,6 +28,13 @@
   --chart-3: oklch(0.6 0.15 65);
   --chart-4: oklch(0.55 0.18 300);
   --chart-5: oklch(0.55 0.2 17);
+  /* Líneas «sin cifrar u otro»; también se lee como texto. */
+  --flow-plain: oklch(0.5 0.17 280);
+  /* Acento de las pestañas, brillos de fondo y relieve de las tarjetas. */
+  --pill-end: oklch(0.47 0.15 280);
+  --glow-a: oklch(0.7 0.1 270 / 12%);
+  --glow-b: oklch(0.75 0.1 180 / 12%);
+  --sheen: oklch(0.6 0.08 250 / 4%);
 
   /* Severidades (texto sobre fondo claro: tonos oscuros) */
   --sev-low: oklch(0.48 0.12 240);
@@ -69,6 +76,11 @@
   --chart-3: oklch(0.82 0.15 80);
   --chart-4: oklch(0.7 0.17 300);
   --chart-5: oklch(0.74 0.16 15);
+  --flow-plain: oklch(0.72 0.14 278);
+  --pill-end: oklch(0.72 0.13 280);
+  --glow-a: oklch(0.45 0.13 268 / 22%);
+  --glow-b: oklch(0.5 0.09 185 / 16%);
+  --sheen: oklch(1 0 0 / 4.5%);
 
   /* Severidades (texto sobre fondo oscuro: tonos claros) */
   --sev-low: oklch(0.82 0.11 235);
@@ -108,6 +120,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-chart-1: var(--chart-1);
+  --color-flow-plain: var(--flow-plain);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);

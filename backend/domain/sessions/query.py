@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ipaddress
+import math
 from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Optional
 
@@ -37,6 +38,22 @@ def _check_port_filter(port) -> None:
         raise InvalidFilter(f"puerto fuera de rango (0-65535): {port!r}")
 
 
+def _check_time_filter(since, until) -> None:
+    """Rechaza bordes de tiempo no finitos o un tramo vacío (since >= until)."""
+    for value in (since, until):
+        if value is None:
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise InvalidFilter(f"el tiempo debe ser un número finito (epoch en segundos): {value!r}")
+    if since is not None and until is not None and since >= until:
+        raise InvalidFilter("el inicio del tramo (from) debe ser menor que el fin (to)")
+
+
+def _overlaps(s: Session, since, until) -> bool:
+    """True si la sesión toca el tramo [since, until)."""
+    return (since is None or s.last_ts >= since) and (until is None or s.first_ts < until)
+
+
 def _normalize_protocol(protocol):
     """Valida el filtro de protocolo y lo devuelve en mayúsculas (o None)."""
     if protocol is None:
@@ -68,13 +85,17 @@ def filter_sessions(
     protocol: Optional[str] = None,
     ip: Optional[str] = None,
     port: Optional[int] = None,
+    since: Optional[float] = None,
+    until: Optional[float] = None,
 ) -> List[Session]:
     """Devuelve las sesiones que cumplen TODOS los criterios dados (AND)."""
     # Validamos ANTES de recorrer
     wanted_ip = _parse_ip_filter(ip)
     _check_port_filter(port)
     wanted_proto = _normalize_protocol(protocol)
-    return [s for s in sessions if _matches(s, wanted_proto, wanted_ip, port)]
+    _check_time_filter(since, until)
+    return [s for s in sessions
+            if _overlaps(s, since, until) and _matches(s, wanted_proto, wanted_ip, port)]
 
 
 @dataclass

@@ -7,7 +7,6 @@ import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
 import { useCapture } from '@/context/capture-provider'
 import {
-  useAnalyze,
   useClearIocs,
   useCloseCapture,
   useDemo,
@@ -21,18 +20,6 @@ import {
 import { useSessions } from './queries'
 
 describe('cargar y cerrar la captura', () => {
-  it('analizar un archivo deja la captura cargada y cambia la generación', async () => {
-    const { result } = renderHookWithProviders(() => ({
-      cap: useCapture(),
-      analyze: useAnalyze(),
-    }))
-    expect(result.current.cap.hasCapture).toBe(false)
-    const before = result.current.cap.generation
-    await act(() => result.current.analyze.mutateAsync('C:\\caps\\mi.pcap'))
-    expect(result.current.cap.capture?.source).toBe('mi.pcap')
-    expect(result.current.cap.generation).toBeGreaterThan(before)
-  })
-
   it('la demo carga la captura de ejemplo', async () => {
     const { result } = renderHookWithProviders(() => ({
       cap: useCapture(),
@@ -75,11 +62,11 @@ describe('cargar y cerrar la captura', () => {
   it('un 403 de carpeta no permitida llega tal cual al toast', async () => {
     const detail =
       'la ruta está fuera de las carpetas permitidas (Descargas, Documentos)'
-    server.use(http.post('/api/analyze', () => apiError(403, detail)))
+    server.use(http.post('/api/demo', () => apiError(403, detail)))
     const spy = vi.spyOn(toast, 'error')
-    const { result } = renderHookWithProviders(() => useAnalyze())
+    const { result } = renderHookWithProviders(() => useDemo())
     await act(async () => {
-      await result.current.mutateAsync('D:\\x.pcap').catch(() => undefined)
+      await result.current.mutateAsync().catch(() => undefined)
     })
     expect(spy).toHaveBeenCalledWith(detail, expect.anything())
   })

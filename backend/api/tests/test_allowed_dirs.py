@@ -171,3 +171,10 @@ def test_iocs_rechaza_archivos_que_no_son_listas(client, zonas, name):
 def test_iocs_acepta_las_extensiones_de_listas(client, zonas, name):
     (zonas[0] / name).write_text("1.2.3.4\n", encoding="utf-8")
     assert client.post("/api/iocs", json={"path": str(zonas[0] / name)}).status_code != 400
+
+
+@pytest.mark.parametrize("url", ["/api/analyze", "/api/analyze/jobs", "/api/iocs"])
+def test_ruta_con_caracter_nulo_es_404_y_no_500(client, zonas, url):
+    r = client.post(url, json={"path": str(zonas[0] / "a\x00.pcap")})
+
+    assert (r.status_code, r.json()) == (404, {"detail": "el archivo no existe"})

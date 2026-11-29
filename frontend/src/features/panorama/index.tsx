@@ -1,14 +1,14 @@
 import { Link } from '@tanstack/react-router'
 import { useAlerts, useStats } from '@/lib/api/queries'
-import { useCapture } from '@/context/capture-provider'
 import { type Stats } from '@/lib/api/schemas'
 import { formatBytes } from '@/lib/format'
+import { useCapture } from '@/context/capture-provider'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { RequireCapture } from '@/components/empty-capture'
 import { HelpTip } from '@/components/help-tip'
 import { Page } from '@/components/page'
 import { QueryBoundary } from '@/components/query-boundary'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Activity } from './activity'
 import { GuidedCase } from './guided-case'
 import { Protocols } from './protocols'
@@ -37,9 +37,9 @@ function StatsCard({ stats, alerts }: { stats: Stats; alerts: number }) {
         {stats.truncated && (
           <Alert role='note'>
             <AlertDescription>
-              Análisis parcial: se alcanzó el tope de sesiones y se
-              descartaron {n(stats.untracked_packets)} paquetes de sesiones
-              nuevas. Las cifras no incluyen ese tráfico.
+              Análisis parcial: se alcanzó el tope de sesiones y se descartaron{' '}
+              {n(stats.untracked_packets)} paquetes de sesiones nuevas. Las
+              cifras no incluyen ese tráfico.
             </AlertDescription>
           </Alert>
         )}

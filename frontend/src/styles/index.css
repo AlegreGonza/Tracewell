@@ -85,3 +85,51 @@
     height: 0;
   }
 }
+
+/* Piezas del estilo «tarjetas»: pestañas en píldora, paneles y brillos. */
+@layer components {
+  [data-slot='sidebar-inset'] {
+    background-image:
+      radial-gradient(900px 480px at 8% 0%, var(--glow-a), transparent 70%),
+      radial-gradient(760px 480px at 100% 12%, var(--glow-b), transparent 70%);
+    background-repeat: no-repeat;
+  }
+  [data-slot='card'],
+  .tw-panel {
+    background-color: var(--card);
+    background-image: linear-gradient(160deg, var(--sheen), transparent 65%);
+    box-shadow: 0 14px 34px oklch(0 0 0 / 8%);
+    @apply rounded-2xl border;
+  }
+  .dark [data-slot='card'],
+  .dark .tw-panel {
+    box-shadow:
+      0 18px 40px oklch(0 0 0 / 35%),
+      inset 0 1px 0 oklch(1 0 0 / 7%);
+  }
+  .tw-pills {
+    @apply flex w-fit max-w-full flex-wrap gap-1 rounded-3xl border bg-card p-1;
+  }
+  .tw-pill {
+    @apply rounded-full px-3 py-1.5 text-[0.8rem] font-medium hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-hidden;
+  }
+  .tw-pill[aria-current='page'],
+  .tw-pill[aria-pressed='true'] {
+    @apply font-semibold text-primary-foreground;
+    background-image: linear-gradient(100deg, var(--primary), var(--pill-end));
+  }
+  .tw-dots {
+    background-image: radial-gradient(var(--border) 1px, transparent 1.6px);
+    background-size: 22px 22px;
+  }
+  .tw-glow {
+    filter: drop-shadow(
+      0 0 12px color-mix(in oklab, var(--primary) 55%, transparent)
+    );
+  }
+  .tw-glow-alert {
+    filter: drop-shadow(
+      0 0 7px color-mix(in oklab, var(--sev-high) 55%, transparent)
+    );
+  }
+}

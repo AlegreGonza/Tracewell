@@ -18,7 +18,9 @@ export function CopyFilterButton({ ip }: { ip: string }) {
       toast.success('Filtro copiado')
     } catch {
       setCopied(false)
-      toast.message('No se pudo copiar solo: seleccioná el filtro y copialo a mano.')
+      toast.message(
+        'No se pudo copiar solo: seleccioná el filtro y copialo a mano.'
+      )
     }
   }
 

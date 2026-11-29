@@ -2,14 +2,16 @@
 from __future__ import annotations
 
 import ipaddress
+import math
 import statistics
 from collections import deque
 from typing import Deque, Dict, List, Tuple, Type
 
+from backend.domain.analysis.owners import is_documentation
 from backend.domain.rules import engine as _engine
 from backend.domain.rules.engine import (
     TCP_ACK, TCP_SYN, Decoded, Detector, DnsSuspiciousDetector, _int_range, _LRU, _num_range, _port_list,
-    is_pure_syn,
+    is_pure_syn, wants_syn_or_udp, wants_tcp_data, wants_tcp_syn, wants_udp_data,
 )
 
 # Puertos de servicios que hablan a intervalos regulares de forma normal
@@ -57,23 +59,26 @@ def _ip_list(v):
 
 
 def _is_external(ip_text: str) -> bool:
-    """True si la IP es pública (ni privada, ni loopback, ni link-local, ni multicast)."""
+    """True si la IP es pública o de documentación (no privada, loopback, link-local ni multicast)."""
     try:
         ip = ipaddress.ip_address(ip_text)
     except ValueError:
         return False
-    return ip.is_global and not ip.is_multicast  # is_global es verdadero para algunos rangos multicast
+    # is_global es verdadero para algunos rangos multicast
+    return (ip.is_global or is_documentation(ip)) and not ip.is_multicast
 
 
 # ------------------------------------------------------------------ beaconing
 
 class BeaconingDetector(Detector):
-    """Conexiones (o datagramas) hacia un mismo destino a intervalos MUY regulares."""
+    """Conexiones (o datagramas) hacia un mismo destino a intervalos regulares."""
+
+    wants = staticmethod(wants_syn_or_udp)
 
     PARAMS = {
-        "min_events": (_int_range(4, 1000), 8),
+        "min_events": (_int_range(4, 1000), 10),
         "min_interval_seconds": (_num_range(0.1), 5.0),
-        "max_jitter": (_num_range(0.0, 1.0), 0.15),  # desvío / promedio de los intervalos
+        "max_jitter": (_num_range(0.0, 1.0), 0.20),  # MAD / mediana de los intervalos
         "ignore_ports": (_ports_or_empty, _REGULAR_PORTS),
         # Más pares (origen, destino) con el mismo ritmo en un puerto = protocolo, no un beacon (0 = apagado).
         "max_pairs_per_port": (_int_range(0, 1000), 3),
@@ -85,10 +90,12 @@ class BeaconingDetector(Detector):
         self._alerted = _LRU()
         self._rhythmic = _LRU()  # (proto, puerto) -> pares que ya muestran un ritmo regular
 
-    def _is_event(self, d: Decoded) -> bool:
+    def is_event(self, d: Decoded) -> bool:
+        """SYN puro o datagrama UDP hacia un puerto que no se ignora."""
         return (is_pure_syn(d) or d.proto == 17) and d.dport not in self.p["ignore_ports"]
 
-    def _record(self, key, ts: float) -> List[float]:
+    def record(self, key, ts: float) -> List[float]:
+        """Suma el instante a la ventana de `key` y la devuelve."""
         times = self._times.get(key) or []
         times.append(ts)
         del times[:-_MAX_TRACKED_EVENTS]
@@ -106,24 +113,41 @@ class BeaconingDetector(Detector):
         limit = self.p.get("max_pairs_per_port", 0)
         return bool(limit) and len(self._rhythmic.get((d.proto, d.dport), ())) > limit
 
-    def _regularity(self, times: List[float]) -> Tuple[float, float]:
-        """(intervalo promedio, jitter) de los instantes dados."""
+    @staticmethod
+    def median_mad(times: List[float], floor: float = -math.inf) -> Tuple[float, float]:
+        """(intervalo mediano, MAD); si la mediana no llega a `floor`, MAD infinita sin calcularla."""
         gaps = [b - a for a, b in zip(times, times[1:])]
-        mean = statistics.fmean(gaps)
-        return mean, (statistics.pstdev(gaps) / mean if mean > 0 else float("inf"))
+        median = statistics.median(gaps)
+        if median < floor:
+            return median, math.inf
+        return median, statistics.median(abs(g - median) for g in gaps)
+
+    @staticmethod
+    def jitter(median: float, mad: float) -> float:
+        """MAD / mediana; infinito si la mediana no es positiva."""
+        return mad / median if median > 0 else float("inf")
+
+    def is_regular(self, median: float, jitter: float) -> bool:
+        """True si el ritmo cumple los umbrales de la regla."""
+        return median >= self.p["min_interval_seconds"] and jitter <= self.p["max_jitter"]
+
+    def _regularity(self, times: List[float]) -> Tuple[float, float]:
+        """(intervalo mediano, MAD / mediana); la mediana tolera intervalos atípicos."""
+        median, mad = self.median_mad(times, self.p["min_interval_seconds"])  # por debajo no es regular
+        return median, self.jitter(median, mad)
 
     def feed(self, d):
-        if not self._is_event(d):
+        if not self.is_event(d):
             return []
         key = (d.proto, d.src, d.dst, d.dport)
         if key in self._alerted:
             return []
-        times = self._record(key, d.ts)
+        times = self.record(key, d.ts)
         minimum = self.p["min_events"]
         if len(times) < minimum // 2:
             return []
-        mean, jitter = self._regularity(times)
-        regular = mean >= self.p["min_interval_seconds"] and jitter <= self.p["max_jitter"]
+        median, jitter = self._regularity(times)
+        regular = self.is_regular(median, jitter)
         if regular and len(times) <= minimum:
             self._note_rhythm(d, key)  # candidatos: así el primero que llega ya ve a los demás
         if len(times) < minimum or not regular:
@@ -131,6 +155,7 @@ class BeaconingDetector(Detector):
         self._alerted[key] = True
         if self._is_protocol(d):
             return []
+        mean = (times[-1] - times[0]) / (len(times) - 1)
         return [self._alert(d, {
             "events": len(times), "mean_interval_seconds": round(mean, 2), "jitter": round(jitter, 3),
             "destination_port": d.dport, "protocol": "TCP" if d.proto == 6 else "UDP",
@@ -141,6 +166,8 @@ class BeaconingDetector(Detector):
 
 class SynFloodDetector(Detector):
     """Muchísimos SYN hacia un mismo destino y puerto en muy poco tiempo (denegación de servicio)."""
+
+    wants = staticmethod(wants_tcp_syn)
 
     PARAMS = {
         "min_syns": (_int_range(10, 1_000_000), 200),
@@ -179,6 +206,8 @@ class SynFloodDetector(Detector):
 
 class SuspiciousPortsDetector(Detector):
     """Intentos de conexión a puertos que usan herramientas de ataque o puertas traseras conocidas."""
+
+    wants = staticmethod(wants_tcp_syn)
 
     PARAMS = {
         "ports": (_port_list, [4444, 31337, 1337, 12345, 54321]),
@@ -225,6 +254,8 @@ class SuspiciousPortsDetector(Detector):
 
 class HostSweepDetector(Detector):
     """Una IP prueba el mismo puerto en muchos equipos distintos sin que respondan (barrido de red)."""
+
+    wants = staticmethod(wants_tcp_syn)
 
     PARAMS = {
         "min_hosts": (_int_range(3, 100_000), 20),
@@ -274,6 +305,8 @@ class HostSweepDetector(Detector):
 class DnsUnusualResolverDetector(Detector):
     """Consultas DNS enviadas directo a un servidor público que no está en la lista de conocidos."""
 
+    wants = staticmethod(wants_udp_data)
+
     PARAMS = {"allowed_resolvers": (_ip_list, _PUBLIC_RESOLVERS)}
 
     def __init__(self, rule):
@@ -298,6 +331,10 @@ class DnsUnusualResolverDetector(Detector):
 
 class LargeUploadDetector(Detector):
     """Mucho más tráfico saliente que entrante hacia un mismo destino externo (posible exfiltración)."""
+
+    @staticmethod
+    def wants(proto: int, syn: bool, data: bool) -> bool:
+        return data and proto in (6, 17)
 
     PARAMS = {
         "min_bytes": (_int_range(1_000, 10**12), 10_000_000),
@@ -334,7 +371,11 @@ class LargeUploadDetector(Detector):
 # --------------------------------------------------------------- fuerza bruta
 
 class BruteForceDetector(Detector):
-    """Muchos intentos de conexión de una misma IP a SSH (22) o RDP (3389) en poco tiempo."""
+    """Muchos intentos de conexión de una IP a SSH o RDP en poco tiempo."""
+
+    @staticmethod
+    def wants(proto: int, syn: bool, data: bool) -> bool:
+        return syn or wants_tcp_data(proto, syn, data)  # los datos traen el saludo SSH
 
     PARAMS = {
         "min_attempts": (_int_range(3, 100_000), 10),
@@ -350,6 +391,18 @@ class BruteForceDetector(Detector):
         self._seen = _LRU()  # (origen, destino, puerto) -> instantes de los últimos
         self._seen_long = _LRU()  # lo mismo, para la ventana larga
         self._alerted = _LRU()
+        self._greetings = _LRU()  # (origen, puerto, destino, puerto) que enviaron saludo SSH
+        self._ssh = _LRU()  # (ip, puerto) de conexiones con saludo en ambos sentidos
+
+    def _note_ssh(self, d: Decoded) -> None:
+        """Reconoce SSH por contenido: exige el saludo de los dos lados de la conexión."""
+        if d.proto != 6 or d.payload[:4].upper() != b"SSH-":
+            return
+        self._greetings[(d.src, d.sport, d.dst, d.dport)] = True
+        if (d.dst, d.dport, d.src, d.sport) in self._greetings:
+            # Se anotan ambos extremos: al puerto efímero del cliente nadie le abre conexiones.
+            self._ssh[(d.src, d.sport)] = True
+            self._ssh[(d.dst, d.dport)] = True
 
     def _fired(self, seen: _LRU, key, d: Decoded, attempts: int, window: float):
         """(intentos, duración) si los últimos `attempts` caben en `window`; None si no."""
@@ -359,7 +412,11 @@ class BruteForceDetector(Detector):
         return recent
 
     def feed(self, d):
-        if not is_pure_syn(d) or d.dport not in self.p["ports"]:
+        self._note_ssh(d)
+        if not is_pure_syn(d):
+            return []
+        is_ssh = (d.dst, d.dport) in self._ssh
+        if not is_ssh and d.dport not in self.p["ports"]:
             return []
         key = (d.src, d.dst, d.dport)
         if key in self._alerted:
@@ -374,7 +431,7 @@ class BruteForceDetector(Detector):
             return []
         self._alerted[key] = True
         return [self._alert(d, {
-            "service": "SSH" if d.dport == 22 else "RDP" if d.dport == 3389 else f"puerto {d.dport}",
+            "service": "SSH" if is_ssh or d.dport == 22 else "RDP" if d.dport == 3389 else f"puerto {d.dport}",
             "destination_port": d.dport, "attempts": len(recent),
             "window_seconds": round(recent[-1] - recent[0], 3), "threshold": threshold,
         }, ts=recent[0])]
@@ -417,6 +474,8 @@ def _in_network(ip_text: str, network: str) -> bool:
 
 class ThresholdDetector(Detector):
     """Regla creada por el analista: N eventos que cumplen un filtro en una ventana de tiempo."""
+
+    wants = staticmethod(wants_syn_or_udp)
 
     PARAMS = {
         "protocol": (_protocol, "any"),

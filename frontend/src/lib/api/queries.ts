@@ -33,8 +33,15 @@ export const keys = {
   stats: (g: number, f?: SessionFilters) =>
     [...captureKey(g), 'stats', f ?? {}] as const,
   timeline: (g: number) => [...captureKey(g), 'timeline'] as const,
+  analytics: (g: number) => [...captureKey(g), 'analytics'] as const,
+  network: (g: number) => [...captureKey(g), 'network'] as const,
+  triage: (g: number) => [...captureKey(g), 'triage'] as const,
+  artifacts: (g: number) => [...captureKey(g), 'artifacts'] as const,
+  lateral: (g: number) => [...captureKey(g), 'lateral'] as const,
   alerts: (g: number, severity?: string) =>
     [...captureKey(g), 'alerts', severity ?? null] as const,
+  beacon: (g: number, alertId: number) =>
+    [...captureKey(g), 'beacon', alertId] as const,
   hosts: (g: number, limit?: number) =>
     [...captureKey(g), 'hosts', limit ?? null] as const,
   hostsByMac: (g: number) => [...captureKey(g), 'hosts-by-mac'] as const,
@@ -54,6 +61,7 @@ export const keys = {
     [...captureKey(g), 'wireshark-filter', ip] as const,
   rules: ['rules'] as const,
   iocs: ['iocs'] as const,
+  ipDatabase: ['ip-database'] as const,
   interfaces: ['interfaces'] as const,
   live: ['live-status'] as const,
   system: (part: string, extra?: unknown) =>
@@ -121,12 +129,38 @@ export const useTimeline = (extra?: Extra) => {
     extra
   )
 }
+export const useAnalytics = () => {
+  const { generation } = useCapture()
+  return useCaptureQuery(keys.analytics(generation), (s) => api.analytics(s))
+}
+export const useNetwork = () => {
+  const { generation } = useCapture()
+  return useCaptureQuery(keys.network(generation), (s) => api.network(s))
+}
+export const useTriage = () => {
+  const { generation } = useCapture()
+  return useCaptureQuery(keys.triage(generation), (s) => api.triage(s))
+}
+export const useArtifacts = () => {
+  const { generation } = useCapture()
+  return useCaptureQuery(keys.artifacts(generation), (s) => api.artifacts(s))
+}
+export const useLateral = () => {
+  const { generation } = useCapture()
+  return useCaptureQuery(keys.lateral(generation), (s) => api.lateral(s))
+}
 export const useAlerts = (severity?: string, extra?: Extra) => {
   const { generation } = useCapture()
   return useCaptureQuery(
     keys.alerts(generation, severity),
     (s) => api.alerts(severity, s),
     extra
+  )
+}
+export const useBeacon = (alertId: number) => {
+  const { generation } = useCapture()
+  return useCaptureQuery(keys.beacon(generation, alertId), (s) =>
+    api.beacon(alertId, s)
   )
 }
 export const useHosts = (limit?: number, extra?: Extra) => {
@@ -260,6 +294,8 @@ export const useRules = (extra?: Extra) =>
   useLiveQuery(keys.rules, (s) => api.rules(s), extra)
 export const useIocs = (extra?: Extra) =>
   useLiveQuery(keys.iocs, (s) => api.iocs(s), extra)
+export const useIpDatabase = () =>
+  useLiveQuery(keys.ipDatabase, (s) => api.ipDatabase(s))
 export const useInterfaces = (extra?: Extra) =>
   useLiveQuery(keys.interfaces, (s) => api.interfaces(s), {
     staleTime: CAPTURE_STALE,

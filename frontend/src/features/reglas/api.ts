@@ -1,6 +1,6 @@
 // Lista de reglas con MITRE (si el backend lo informa) y vista previa sin toast por tecla.
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api, ApiError, type RuleBody } from '@/lib/api/client'
 import { errorMessage } from '@/lib/api/errors'
 import { severitySchema } from '@/lib/api/schemas'

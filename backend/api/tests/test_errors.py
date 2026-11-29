@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from backend.api.errors import ERROR_STATUS, register_error_handlers
+from backend.domain.enrichment.ip_database import IpDatabaseError
 from backend.domain.files import BadExtension, NotRegularFile, OutsideAllowedDirs
 from backend.domain.rules.builder import RuleExists, RuleSaveDenied, RuleSaveError
 from backend.domain.rules.engine import RuleError
@@ -18,6 +19,7 @@ ESPERADO = {
     PermissionDenied: 403, CaptureStateError: 409, CaptureError: 503,
     IsADirectoryError: 400, NotRegularFile: 400, PermissionError: 403, IocError: 422, RuleError: 422, RuleExists: 409,
     RuleSaveDenied: 403, RuleSaveError: 500, OutsideAllowedDirs: 403, BadExtension: 400,
+    IpDatabaseError: 422,
 }
 EXCS = list(ESPERADO)
 

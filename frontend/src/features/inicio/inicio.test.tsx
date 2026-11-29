@@ -41,7 +41,7 @@ describe('Inicio (abrir captura)', () => {
   it('el 403 de carpetas permitidas se muestra tal cual y no cambia de pantalla', async () => {
     const detail =
       'la ruta está fuera de las carpetas permitidas (Descargas, Documentos, Escritorio, samples)'
-    server.use(http.post('/api/analyze', () => apiError(403, detail)))
+    server.use(http.post('/api/analyze/jobs', () => apiError(403, detail)))
     const spy = vi.spyOn(toast, 'error')
     const user = userEvent.setup()
     const { router } = await renderRoute('/')

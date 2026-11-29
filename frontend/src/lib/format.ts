@@ -35,6 +35,11 @@ export function formatTime(epoch: number | null | undefined) {
   return new Date(epoch * 1000).toISOString().slice(11, 23) + ' UTC'
 }
 
+/** Como formatTime, con la fecha adelante: "AAAA-MM-DD HH:MM:SS.mmm UTC". */
+export function formatDateTime(epoch: number) {
+  return `${new Date(epoch * 1000).toISOString().slice(0, 10)} ${formatTime(epoch)}`
+}
+
 export function formatEndpoint(
   ip: string | null | undefined,
   port?: number | string | null

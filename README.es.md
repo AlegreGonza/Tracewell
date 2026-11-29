@@ -31,6 +31,11 @@ English version: [`README.md`](README.md). La interfaz y casi toda la documentac
 - **Motor de reglas en YAML** con detectores incluidos (escaneo de puertos, FTP en claro, DNS sospechoso, beaconing, SYN flood, fuerza bruta, subidas grandes...), cada alerta con técnica ATT&CK y evidencia.
 - **Herramientas de triaje:** notas y marca de "revisada", listas de IOC (texto, CSV, STIX 2.1), perfil de hosts, accesos remotos, cronología del caso, bloque "Para el ticket" en el informe HTML, filtros de Wireshark.
 - Vistas HTTP, TLS y DNS; exportación a JSON / HTML / pcap.
+- **QUIC y DNS sobre HTTPS:** nombre del sitio y JA4 desde los paquetes Initial del cliente QUIC; DoH marcado como *observado* (petición legible) o *posible* (solo un indicio).
+- **Archivos transferidos:** extrae los archivos enviados por FTP y SMB2/3 en claro. El SHA-256 se da solo si el archivo se vio completo. Por ahora probado solo con capturas sintéticas.
+- **Formas de mirar la captura:** gráficos de análisis de datos, un puntaje de triaje explicable (ayuda a ordenar, no es probabilidad de ataque) con grafo de movimiento lateral y una vista de la red.
+- **ASN y país opcionales** para IP públicas, desde un archivo local que aportás vos. No se incluye, descarga ni consulta nada en internet.
+- El análisis corre como trabajo en segundo plano, con avance y cancelación. Los archivos pueden ser Ethernet, IP crudo, loopback o Linux cooked.
 - Módulo opcional de **soporte de red de solo lectura** (ping, ARP, Wi-Fi, monitor de cortes, IP duplicada).
 - Ventana de escritorio (pywebview) o modo navegador (`--serve-only`).
 
@@ -60,7 +65,8 @@ Pulsá **demo** en la pantalla de inicio para explorar `samples/demo.pcap`. Las 
 React (Vite)  <--HTTP, token-->  FastAPI  -->  controllers (estado)  -->  domain (lógica pura)
 frontend/src                     backend/api   backend/controllers        backend/domain/
                                                                           analysis, pcap, rules,
-                                                                          sessions, support, export
+                                                                          sessions, support, export,
+                                                                          protocols, artifacts, enrichment
 La ventana pywebview (main.py) envuelve el mismo servidor
 ```
 
@@ -86,7 +92,7 @@ Tests de Python: `python -m pytest -q`; de frontend: `cd frontend && corepack pn
 
 ## Licencia
 
-Ver [`LICENSE`](LICENSE).
+Ver [`LICENSE`](LICENSE). La huella JA4 es de FoxIO, bajo BSD 3-Clause: [`LICENSE-JA4`](LICENSE-JA4).
 
 ## Créditos
 

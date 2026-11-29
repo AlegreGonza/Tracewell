@@ -1,6 +1,5 @@
 import { ShieldCheck } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { SeverityBadge } from '@/components/severity-badge'
 import {
   Table,
   TableBody,
@@ -9,6 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { SeverityBadge } from '@/components/severity-badge'
 import { mitreOf, type Rule } from '../api'
 
 function Mitre({ rule }: { rule: Rule }) {
@@ -35,9 +35,7 @@ export function RulesList({ rules }: { rules: Rule[] }) {
     return (
       <div className='flex flex-col items-center gap-2 rounded-lg border border-dashed p-8 text-center'>
         <ShieldCheck className='size-8 text-muted-foreground' aria-hidden />
-        <p className='text-sm text-muted-foreground'>
-          No hay reglas cargadas.
-        </p>
+        <p className='text-sm text-muted-foreground'>No hay reglas cargadas.</p>
       </div>
     )
   }

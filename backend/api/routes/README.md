@@ -83,3 +83,34 @@ No dependen de que haya una captura cargada.
 
 **`_no_store`**: Lo que se ve del sistema cambia a cada segundo: que el navegador nunca reutilice una respuesta vieja.
 
+## Beaconing
+
+`GET /api/alerts/{alert_id}/beacon` está en `insights.py` (cálculo en `domain/analysis/beacon.py`). Contrato en
+`backend/api/README.md`.
+
+## Análisis de datos
+
+`GET /api/analytics` está en `insights.py` (cálculo en `domain/analysis/analytics.py`). Contrato en
+`backend/api/README.md`.
+
+`GET /api/network` también está en `insights.py` (cálculo en `domain/analysis/network.py`).
+
+## jobs.py
+
+`/api/analyze/jobs`: análisis con avance y cancelación. Contrato en `backend/api/README.md`; el trabajo vive en
+`controllers/jobs.py`. No usa `BackgroundTasks` de FastAPI: hace falta cancelarlo y esperarlo al cerrar.
+
+## Triaje
+
+`GET /api/triage` está en `triage.py` (cálculo en `domain/analysis/triage.py`) y `GET /api/lateral` en
+`insights.py` (cálculo en `domain/analysis/lateral.py`). La dependencia `Filters` de `analysis.py` suma `from` y
+`to`. Contratos en `backend/api/README.md`.
+
+## enrichment.py
+
+`/api/ip-database`: base local de ASN/país. Contrato en `backend/api/README.md`; lógica en
+`controllers/enrichment.py`.
+
+## artifacts.py
+
+`GET /api/artifacts` y `GET /api/artifacts/{id}/body`. Contrato en `backend/api/README.md`.

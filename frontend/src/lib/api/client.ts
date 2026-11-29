@@ -29,6 +29,10 @@ export class ApiError extends Error {
   get isNoCapture() {
     return this.status === 409
   }
+  /** 409: otra carga o un cierre posterior reemplazó a esta (no es un fallo). */
+  get isSuperseded() {
+    return this.status === 409 && this.detail.startsWith('resultado descartado')
+  }
 }
 
 /** La respuesta llegó bien pero no calza con el esquema esperado (no es culpa del usuario). */
@@ -147,6 +151,9 @@ export type SessionFilters = {
   protocol?: string
   ip?: string
   port?: number | string
+  /** Epoch en segundos: sesiones que se solapan con [from, to). */
+  from?: number
+  to?: number
   limit?: number
   offset?: number
 }
@@ -189,11 +196,18 @@ export const api = {
   health: (signal?: AbortSignal) => get('/api/health', S.healthSchema, signal),
   // Captura cargada
   demo: () => post('/api/demo', S.captureSchema),
-  analyze: (path: string) =>
-    request('/api/analyze', {
+  startAnalyzeJob: (path: string) =>
+    request('/api/analyze/jobs', {
       method: 'POST',
       body: { path },
-      schema: S.captureSchema,
+      schema: S.analyzeJobStartedSchema,
+    }),
+  analyzeJob: (jobId: string, signal?: AbortSignal) =>
+    get(`/api/analyze/jobs/${id(jobId)}`, S.analyzeJobSchema, signal),
+  cancelAnalyzeJob: (jobId: string) =>
+    request(`/api/analyze/jobs/${id(jobId)}`, {
+      method: 'DELETE',
+      schema: S.analyzeJobSchema,
     }),
   capture: (signal?: AbortSignal) =>
     get('/api/capture', S.captureSchema, signal),
@@ -205,8 +219,19 @@ export const api = {
     get(`/api/sessions${buildQuery(params)}`, S.sessionsPageSchema, signal),
   timeline: (signal?: AbortSignal) =>
     get('/api/timeline', S.timelineSchema, signal),
+  analytics: (signal?: AbortSignal) =>
+    get('/api/analytics', S.analyticsSchema, signal),
+  network: (signal?: AbortSignal) =>
+    get('/api/network', S.networkSchema, signal),
+  triage: (signal?: AbortSignal) => get('/api/triage', S.triageSchema, signal),
+  lateral: (signal?: AbortSignal) =>
+    get('/api/lateral', S.lateralSchema, signal),
   alerts: (severity?: string, signal?: AbortSignal) =>
     get(`/api/alerts${buildQuery({ severity })}`, S.alertsSchema, signal),
+  beacon: (alertId: number, signal?: AbortSignal) =>
+    get(`/api/alerts/${id(alertId)}/beacon`, S.beaconSchema, signal),
+  artifacts: (signal?: AbortSignal) =>
+    get('/api/artifacts', S.artifactsSchema, signal),
   // Entender la captura
   hosts: (limit?: number, signal?: AbortSignal) =>
     get(`/api/hosts${buildQuery({ limit })}`, S.hostsSchema, signal),
@@ -275,6 +300,8 @@ export const api = {
   reportUrl: () => '/api/report',
   httpBodyUrl: (sessionId: string | number, index: string | number) =>
     `/api/sessions/${id(sessionId)}/http/${id(index)}/body`,
+  artifactBodyUrl: (artifactId: number) =>
+    `/api/artifacts/${id(artifactId)}/body`,
   sessionPcapUrl: (sessionId: string | number) =>
     `/api/sessions/${id(sessionId)}/pcap`,
   filteredPcapUrl: (filters: SessionFilters = {}) =>
@@ -310,6 +337,20 @@ export const api = {
     }),
   clearIocs: () =>
     request('/api/iocs', { method: 'DELETE', schema: S.iocStatusSchema }),
+  // Base local de ASN y país (opcional, la aporta el usuario)
+  ipDatabase: (signal?: AbortSignal) =>
+    get('/api/ip-database', S.ipDatabaseSchema, signal),
+  loadIpDatabase: (path: string) =>
+    request('/api/ip-database', {
+      method: 'POST',
+      body: { path },
+      schema: S.ipDatabaseSchema,
+    }),
+  clearIpDatabase: () =>
+    request('/api/ip-database', {
+      method: 'DELETE',
+      schema: S.ipDatabaseSchema,
+    }),
   // Soporte de red → Sistema: todo de SOLO LECTURA sobre el equipo donde corre Tracewell.
   systemOverview: (signal?: AbortSignal) =>
     get('/api/system/overview', S.systemOverviewSchema, signal),

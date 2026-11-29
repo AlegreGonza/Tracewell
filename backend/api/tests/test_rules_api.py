@@ -89,3 +89,11 @@ def test_no_se_pueden_modificar_las_reglas_existentes(client, rules_dir):
 def test_id_con_ruta_no_escribe_fuera_de_la_carpeta(client, rules_dir):
     assert client.post("/api/rules", json={**BODY, "id": "../../escape"}).status_code == 422
     assert not list(rules_dir.parent.glob("*.yaml")) and not (rules_dir.parent.parent / "escape.yaml").exists()
+
+
+def test_lista_reglas_trae_mitre_de_cada_regla(client):
+    items = {r["id"]: r for r in client.get("/api/rules").json()["items"]}
+
+    scan = items["port_scan"]
+    assert (scan["mitre_technique"], scan["mitre_name"], scan["mitre_tactic"]) == (
+        "T1046", "Network Service Discovery", "Discovery")

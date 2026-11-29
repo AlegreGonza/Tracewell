@@ -7,12 +7,15 @@ from functools import lru_cache
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
-from backend.domain.analysis.owners import describe_ip
+from backend.domain.analysis.owners import describe_ip, is_documentation
+from backend.domain.pcap.layers import SERVICES
 
 MAX_PEERS = 5_000  # destinos distintos que se recuerdan por equipo
 MAX_EDGES = 300
 TOP_PORTS = 5
 WEB_PORTS = frozenset({80, 443, 8080, 8443})
+# Puertos de servicio >= 1024 (RDP, VNC, WinRM, web alternativa...)
+HIGH_SERVICE_PORTS = frozenset(p for p in (*SERVICES, *WEB_PORTS, 5900, 5985, 5986) if p >= 1024)
 TOP_TALKERS = 3  # cuántos equipos, como máximo, se marcan como «top talker»
 TALKER_MIN_SHARE = 0.10  # ...y solo si movieron al menos esta parte de los bytes de
 
@@ -31,7 +34,7 @@ def classify(ip: str) -> str:
         return "publica"
     if addr.is_multicast:
         return "multicast"
-    return "interna" if addr.is_private else "publica"
+    return "interna" if addr.is_private and not is_documentation(addr) else "publica"
 
 
 @dataclass
@@ -107,6 +110,11 @@ def _server_is_src(s) -> bool:
             return True
         if s.dst_port < 1024 <= s.src_port:
             return False
+    if getattr(s, "syn_packets", 0):  # el SYN puro lo manda quien abre: se asume el origen
+        return False
+    src_known = s.src_port in HIGH_SERVICE_PORTS
+    if src_known != (s.dst_port in HIGH_SERVICE_PORTS):
+        return src_known
     src_kind, dst_kind = classify(s.src_ip), classify(s.dst_ip)
     return src_kind != "interna" and dst_kind == "interna"
 

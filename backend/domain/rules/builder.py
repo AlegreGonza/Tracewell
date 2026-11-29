@@ -181,7 +181,9 @@ def save(rules_dir, data: Dict[str, Any], existing_ids: Iterable[str]) -> Path:
 def summarize(rules: List[Rule]) -> List[Dict[str, Any]]:
     """Lista corta de reglas para la interfaz."""
     return [
-        {"id": r.id, "name": r.name, "severity": r.severity, "detector": r.detector, "custom": r.detector == "threshold"}
+        {"id": r.id, "name": r.name, "severity": r.severity, "detector": r.detector, "custom": r.detector == "threshold",
+         "mitre_technique": r.mitre_technique or None, "mitre_name": r.mitre_name or None,
+         "mitre_tactic": r.mitre_tactic or None}
         for r in rules
     ]
 

@@ -41,6 +41,6 @@ def test_session_grouper_respeta_el_tope_y_valida_argumentos():
         g.add(p, *parse_ip(p.data))
     assert g.result().truncated and g.result().untracked_packets == 1
     with pytest.raises(UnsupportedLinktype):
-        SessionGrouper(linktype=113)
+        SessionGrouper(linktype=105)
     with pytest.raises(ValueError):
         SessionGrouper(max_sessions=0)

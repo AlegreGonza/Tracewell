@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { useGraph } from '@/lib/api/queries'
 import { type z } from 'zod'
+import { useGraph } from '@/lib/api/queries'
 import { type graphNodeSchema } from '@/lib/api/schemas'
 import { formatBytes } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -16,7 +16,12 @@ const CY = H / 2
 
 type Pos = { x: number; y: number; anchor: 'start' | 'end' | 'middle' }
 
-function ring(items: GraphNode[], rx: number, ry: number, out: Record<string, Pos>) {
+function ring(
+  items: GraphNode[],
+  rx: number,
+  ry: number,
+  out: Record<string, Pos>
+) {
   items.forEach((node, i) => {
     const angle = -Math.PI / 2 + (2 * Math.PI * i) / items.length
     const cos = Math.cos(angle)
@@ -39,7 +44,8 @@ function layoutGraph(nodes: GraphNode[]): Record<string, Pos> {
   return pos
 }
 
-const short = (t: string, max = 22) => (t.length > max ? `${t.slice(0, max - 1)}…` : t)
+const short = (t: string, max = 22) =>
+  t.length > max ? `${t.slice(0, max - 1)}…` : t
 
 function GraphSvg({
   nodes,
@@ -47,12 +53,21 @@ function GraphSvg({
   onOpen,
 }: {
   nodes: GraphNode[]
-  edges: { a: string; b: string; bytes: number; sessions: number; protocols: string[] }[]
+  edges: {
+    a: string
+    b: string
+    bytes: number
+    sessions: number
+    protocols: string[]
+  }[]
   onOpen: (ip: string) => void
 }) {
   const [hover, setHover] = useState<string | null>(null)
   const pos = useMemo(() => layoutGraph(nodes), [nodes])
-  const maxBytes = useMemo(() => Math.max(...edges.map((e) => e.bytes), 1), [edges])
+  const maxBytes = useMemo(
+    () => Math.max(...edges.map((e) => e.bytes), 1),
+    [edges]
+  )
   const neighbors = useMemo(() => {
     const set = new Set<string>()
     for (const e of edges) {
@@ -82,7 +97,10 @@ function GraphSvg({
             x2={b.x}
             y2={b.y}
             strokeWidth={1 + 5 * Math.sqrt(e.bytes / maxBytes)}
-            className={cn('stroke-muted-foreground/40', active && 'stroke-primary')}
+            className={cn(
+              'stroke-muted-foreground/40',
+              active && 'stroke-primary'
+            )}
           >
             <title>
               {`${e.a} ↔ ${e.b} · ${e.sessions} sesión(es) · ${formatBytes(e.bytes)} · ${e.protocols.join(', ')}`}
@@ -96,7 +114,8 @@ function GraphSvg({
         const flagged = node.alerts > 0 || node.ioc
         const nm = hostName(node)
         const label = nm.source ? nm.text : node.ip
-        const dim = hover !== null && hover !== node.ip && !neighbors.has(node.ip)
+        const dim =
+          hover !== null && hover !== node.ip && !neighbors.has(node.ip)
         const dx = p.anchor === 'start' ? 22 : p.anchor === 'end' ? -22 : 0
         const dy = p.anchor === 'middle' ? (p.y < CY ? -24 : 32) : 4
         return (
@@ -134,7 +153,9 @@ function GraphSvg({
               textAnchor={p.anchor}
               className={cn(
                 'fill-current text-[13px]',
-                nm.source !== 'captura' && nm.source !== null && 'fill-muted-foreground'
+                nm.source !== 'captura' &&
+                  nm.source !== null &&
+                  'fill-muted-foreground'
               )}
             >
               {short(label)}
@@ -170,15 +191,20 @@ export function HostGraph({ onOpen }: { onOpen: (ip: string) => void }) {
       query={query}
       skeleton={<CardSkeleton />}
       isEmpty={(d) => d.nodes.length === 0}
-      empty={<p className='text-sm text-muted-foreground'>No hay conversaciones para dibujar.</p>}
+      empty={
+        <p className='text-sm text-muted-foreground'>
+          No hay conversaciones para dibujar.
+        </p>
+      }
     >
       {(data) => (
         <div className='space-y-2'>
           <GraphSvg nodes={data.nodes} edges={data.edges} onOpen={onOpen} />
           <p className='text-xs text-muted-foreground'>
-            Tu red está en el centro y el resto de los equipos, alrededor. El grosor de la línea es
-            el tráfico. Elegí un equipo (clic o Enter) para ver su perfil. Los nombres en gris son
-            una pista por el dueño del rango de IP; el nombre real aparece cuando la captura lo
+            Tu red está en el centro y el resto de los equipos, alrededor. El
+            grosor de la línea es el tráfico. Elegí un equipo (clic o Enter)
+            para ver su perfil. Los nombres en gris son una pista por el dueño
+            del rango de IP; el nombre real aparece cuando la captura lo
             contiene.
             {data.truncated ? ' Se muestran solo los de más tráfico.' : ''}
           </p>

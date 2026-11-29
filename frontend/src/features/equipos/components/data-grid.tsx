@@ -63,7 +63,9 @@ export function DataGrid<T>({
   const [globalFilter, setGlobalFilter] = useState('')
   const globalFilterFn = useMemo(
     () => (row: { original: T }, _id: string, value: string) =>
-      searchText(row.original).toLowerCase().includes(String(value).toLowerCase()),
+      searchText(row.original)
+        .toLowerCase()
+        .includes(String(value).toLowerCase()),
     [searchText]
   )
   const table = useReactTable({
@@ -99,7 +101,8 @@ export function DataGrid<T>({
         />
         {toolbar}
         <span className='ms-auto text-xs text-muted-foreground' role='status'>
-          {filtered.toLocaleString('es-AR')} de {data.length.toLocaleString('es-AR')}
+          {filtered.toLocaleString('es-AR')} de{' '}
+          {data.length.toLocaleString('es-AR')}
         </span>
       </div>
       <div className='overflow-x-auto rounded-md border'>
@@ -111,8 +114,11 @@ export function DataGrid<T>({
                   const sorted = header.column.getIsSorted()
                   const text = header.isPlaceholder
                     ? null
-                    : flexRender(header.column.columnDef.header, header.getContext())
-                                    return (
+                    : flexRender(
+                        header.column.columnDef.header,
+                        header.getContext()
+                      )
+                  return (
                     <TableHead
                       key={header.id}
                       scope='col'
@@ -164,7 +170,10 @@ export function DataGrid<T>({
                       key={cell.id}
                       className={cn(cell.column.columnDef.meta?.className)}
                     >
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      {flexRender(
+                        cell.column.columnDef.cell,
+                        cell.getContext()
+                      )}
                     </TableCell>
                   ))}
                 </TableRow>

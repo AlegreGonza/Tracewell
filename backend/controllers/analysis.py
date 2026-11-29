@@ -1,11 +1,15 @@
 """Controlador de «analysis»"""
 from __future__ import annotations
 
+from backend.controllers.enrichment import add_geo
 from backend.controllers.state import Ctx, _session_id, set_analysis
 from backend.domain.analysis.analyzer import Analysis
 from backend.domain.analysis.direction import session_direction
+from backend.domain.analysis.hosts import _server_is_src
 from backend.domain.analysis.wireshark_filter import alert_filter
 from backend.domain.export.json_export import session_to_dict
+from backend.domain.protocols.doh import doh_from_sni
+from backend.domain.protocols.quic import describe
 from dataclasses import asdict
 from fastapi.responses import Response
 from pathlib import Path
@@ -14,7 +18,8 @@ from typing import Optional
 
 def _analyze_path(ctx: Ctx, path: Path) -> dict:
     """Analiza un pcap con las reglas cargadas y lo deja como análisis actual."""
-    return set_analysis(ctx, ctx.analyze(path, ctx.rules))
+    turn = next(ctx.state.turns)  # antes de analizar: un trabajo pedido mientras tanto gana
+    return set_analysis(ctx, ctx.analyze(path, ctx.rules), turn=turn)
 
 
 def _json_attachment(body: str) -> Response:
@@ -45,7 +50,21 @@ def _session_item(ctx: Ctx, a: Analysis, s) -> dict:
     if host:
         item["host"] = host
     _add_triage(ctx, a, s, item)
+    _add_encrypted(a, s, item)
+    add_geo(ctx, item, "src_ip", "src_geo")
+    add_geo(ctx, item, "dst_ip", "dst_geo")
     return item
+
+
+def _add_encrypted(a: Analysis, s, item: dict) -> None:
+    """`quic` y el indicio `doh` del saludo: solo en las sesiones que los tienen."""
+    hello = a.names.quic.get(s.key)
+    if hello is not None:
+        item["quic"] = describe(hello)
+    # solo el nombre del saludo de ESTA sesión: no se deduce por la IP ni por el DNS
+    hint = doh_from_sni(a.names.sni.get(s.key), s.src_port if _server_is_src(s) else s.dst_port)
+    if hint is not None:
+        item["doh"] = hint._asdict()
 
 
 def _add_triage(ctx: Ctx, a: Analysis, s, item: dict) -> None:

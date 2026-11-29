@@ -6,10 +6,16 @@ import * as S from './schemas'
 // Contrato: cada respuesta de ejemplo (la misma que sirve MSW) calza con su esquema.
 const cases: Array<[string, z.ZodType, unknown]> = [
   ['capture', S.captureSchema, fixtures.capture],
+  ['analyzeJob', S.analyzeJobSchema, fixtures.analyzeJob],
   ['stats', S.statsSchema, fixtures.stats],
   ['sessions', S.sessionsPageSchema, fixtures.sessions],
   ['timeline', S.timelineSchema, fixtures.timeline],
   ['alerts', S.alertsSchema, fixtures.alerts],
+  ['beacon', S.beaconSchema, fixtures.beacon],
+  ['analytics', S.analyticsSchema, fixtures.analytics],
+  ['network', S.networkSchema, fixtures.network],
+  ['triage', S.triageSchema, fixtures.triage],
+  ['lateral', S.lateralSchema, fixtures.lateral],
   ['hosts', S.hostsSchema, fixtures.hosts],
   ['hostsByMac', S.hostsByMacSchema, fixtures.hostsByMac],
   ['graph', S.graphSchema, fixtures.graph],

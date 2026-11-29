@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useTimeline } from '@/lib/api/queries'
 import { formatDuration, formatTime } from '@/lib/format'
-import { HelpTip } from '@/components/help-tip'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { HelpTip } from '@/components/help-tip'
 
 type Metric = 'packets' | 'bytes'
 

@@ -116,6 +116,18 @@ def _fuerza_bruta(origen, destino, puerto, intentos, lo, hi):
     return construir
 
 
+def _fuerza_bruta_ssh(origen, destino, puerto, intentos):
+    """Cada conexión muestra los dos saludos SSH, como en un servidor real."""
+    def construir(tl, rng):
+        for i in range(intentos):
+            sport = 41000 + i
+            tl.conexion(origen, destino, sport, puerto, rng.uniform(0.5, 1.5))
+            tl.add(tcp(origen, destino, sport, puerto, PSH | ACK, b"SSH-2.0-cliente\r\n", seq=2, ack=2), 0.01)
+            tl.add(tcp(destino, origen, puerto, sport, PSH | ACK, b"SSH-2.0-servidor\r\n", seq=2, ack=19), 0.01)
+            tl.cierre(origen, destino, sport, puerto)
+    return construir
+
+
 def _syn_flood(tl, rng):
     for i in range(300):
         origen = f"198.51.100.{rng.randint(1, 254)}"
@@ -299,6 +311,9 @@ CASOS: List[Caso] = [
     Caso("pos_ssh_lento", "12 intentos SSH, uno cada ~20 s con variación (evasión por lentitud)", _fuerza_bruta(
         ATACANTE_WAN, SERVIDOR, 22, 12, 12, 28), [_esp("brute_force_remote", ATACANTE_WAN, SERVIDOR)],
          ["positivo", "evasion"]),
+    Caso("pos_ssh_puerto_2222", "18 conexiones SSH a un puerto no estándar (evasión por puerto)",
+         _fuerza_bruta_ssh(ATACANTE_WAN, SERVIDOR, 2222, 18),
+         [_esp("brute_force_remote", ATACANTE_WAN, SERVIDOR)], ["positivo", "evasion"]),
     Caso("pos_syn_flood", "300 SYN de orígenes falsificados en 3 s contra :80", _syn_flood,
          [_esp("syn_flood", None, SERVIDOR)], ["positivo"]),
     Caso("pos_beaconing_tcp", "12 conexiones cada 60 s con 2% de variación", _beacon_tcp(60, 0.02, 12),

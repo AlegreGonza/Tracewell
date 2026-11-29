@@ -40,9 +40,12 @@ def _finish_sampler(state: _State) -> Optional[ProcessTable]:
 def _stop_and_analyze(ctx: Ctx, cap: LiveCapture) -> dict:
     """Detiene la captura, analiza su pcap y arma (y guarda) la respuesta."""
     state = ctx.state
+    # el turno es el del primer pedido: reintentar no vuelve "nueva" a una captura descartada
+    turn = cap.turn = getattr(cap, "turn", None) or next(state.turns)
     done = cap.stop()  # si ya terminó por un límite, devuelve el resumen
     processes = _finish_sampler(state)
-    analysis = set_analysis(ctx, ctx.analyze(done.path, ctx.rules), owned_dir=cap.temp_dir, processes=processes)
+    analysis = set_analysis(
+        ctx, ctx.analyze(done.path, ctx.rules), owned_dir=cap.temp_dir, processes=processes, turn=turn)
     state.live_result = {
         "capture": {"packets": done.packets, "bytes": done.bytes,
                     "seconds": done.seconds, "reason": done.reason,

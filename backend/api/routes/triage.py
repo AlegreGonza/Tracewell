@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
+from backend.domain.analysis.triage import DEFAULT_LIMIT, MAX_LIMIT
 from backend.domain.export.html_report import build_html, select_ids
 from backend.domain.export.json_export import build_report
 from backend.domain.files import IOC_EXTENSIONS, require_allowed_file
@@ -17,6 +18,7 @@ from backend.controllers.triage import (  # noqa: F401  (los tests parchean esto
     _ioc_summary,
     _matched_ips,
     _report_extras,
+    _triage_ranking,
 )
 
 router = APIRouter(prefix="/api")
@@ -31,6 +33,14 @@ class NoteRequest(BaseModel):
 
 class IocRequest(BaseModel):
     path: str = Field(min_length=1, max_length=4096)
+
+
+# -------------------------------------------------------------------- puntaje
+
+@router.get("/triage")
+def triage_ranking(ctx: CtxDep, limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT)):
+    """Conversaciones para revisar primero, con el detalle de qué suma cada una."""
+    return _triage_ranking(ctx, limit)
 
 
 # ---------------------------------------------------------------------- notas

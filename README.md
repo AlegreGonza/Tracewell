@@ -31,6 +31,11 @@ Spanish version: [`README.es.md`](README.es.md). The UI is in Spanish, and so ar
 - **Rule engine in YAML** with built-in detectors (port scan, cleartext FTP, suspicious DNS, beaconing, SYN flood, brute force, large uploads...), each alert with a MITRE ATT&CK mapping and evidence.
 - **Triage tools:** notes and "reviewed" marks, IOC lists (text, CSV, STIX 2.1), host profiles, remote-access view, case timeline, "For the ticket" HTML report, Wireshark display filters.
 - HTTP, TLS and DNS views; JSON / HTML / pcap export.
+- **QUIC and DNS over HTTPS:** site name and JA4 from the QUIC client's Initial packets; DoH marked as *observed* (readable request) or *possible* (a hint only).
+- **Transferred files:** extracts files sent over cleartext FTP and SMB2/3. A SHA-256 is given only when the file was seen complete. Tested with synthetic captures only so far.
+- **Ways to look at a capture:** data analysis charts, an explainable triage score (an ordering aid, not an attack probability) with a lateral movement graph, and a network view.
+- **Optional ASN and country** for public IPs, from a local file you provide. Nothing is bundled, downloaded or looked up online.
+- Analysis runs as a background job with progress and cancel. Files can be Ethernet, raw IP, loopback or Linux cooked.
 - Optional **read-only network support** module (ping, ARP, Wi-Fi, outage monitor, duplicate IP).
 - Desktop window (pywebview) or browser mode (`--serve-only`).
 
@@ -60,7 +65,8 @@ Click **demo** on the start screen to explore `samples/demo.pcap`. Dependencies 
 React (Vite)  <--HTTP, token-->  FastAPI  -->  controllers (state)  -->  domain (pure logic)
 frontend/src                     backend/api   backend/controllers       backend/domain/
                                                                          analysis, pcap, rules,
-                                                                         sessions, support, export
+                                                                         sessions, support, export,
+                                                                         protocols, artifacts, enrichment
 The pywebview window (main.py) wraps the same server
 ```
 
@@ -86,7 +92,7 @@ Python tests: `python -m pytest -q`; frontend tests: `cd frontend && npx vitest 
 
 ## License
 
-See [`LICENSE`](LICENSE).
+See [`LICENSE`](LICENSE). The JA4 fingerprint is by FoxIO, under BSD 3-Clause: [`LICENSE-JA4`](LICENSE-JA4).
 
 ## Credits
 

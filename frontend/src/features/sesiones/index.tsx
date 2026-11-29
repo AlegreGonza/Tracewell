@@ -1,9 +1,11 @@
 import { getRouteApi } from '@tanstack/react-router'
 import { useSessions } from '@/lib/api/queries'
-import { formatBytes, formatEndpoint, formatTime } from '@/lib/format'
-import { RequireCapture } from '@/components/empty-capture'
-import { Page } from '@/components/page'
-import { QueryBoundary } from '@/components/query-boundary'
+import {
+  formatBytes,
+  formatDateTime,
+  formatEndpoint,
+  formatTime,
+} from '@/lib/format'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -21,6 +23,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { RequireCapture } from '@/components/empty-capture'
+import { dohLabel } from '@/components/encrypted'
+import { geoText, GeoNotes } from '@/components/geo'
+import { Page } from '@/components/page'
+import { QueryBoundary } from '@/components/query-boundary'
 import { useSessionById } from './api'
 import { ProtocolBadge } from './components/session-meta'
 import { TabResumen } from './components/tab-resumen'
@@ -48,13 +55,53 @@ function Detail({ id, onClose }: { id?: number; onClose: () => void }) {
   )
 }
 
+function TimeFilter({
+  from,
+  to,
+  onRemove,
+}: {
+  from?: number
+  to?: number
+  onRemove: () => void
+}) {
+  const since =
+    from === undefined
+      ? 'desde el comienzo de la captura'
+      : `desde ${formatDateTime(from)}`
+  const until =
+    to === undefined
+      ? 'hasta el final de la captura'
+      : `hasta antes de ${formatDateTime(to)}`
+  return (
+    <div
+      data-testid='time-filter'
+      className='flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 p-3 text-sm'
+    >
+      <div className='min-w-0'>
+        <p className='font-medium'>
+          Filtro de tiempo: {since}, {until}.
+        </p>
+        <p className='text-muted-foreground'>
+          Entran las conversaciones que estuvieron activas en ese tramo, aunque
+          hayan empezado antes o seguido después.
+        </p>
+      </div>
+      <Button variant='outline' size='sm' onClick={onRemove}>
+        Quitar filtro de tiempo
+      </Button>
+    </div>
+  )
+}
+
 function SesionesContent() {
-  const { protocol, ip, port, page, size, sesion } = route.useSearch()
+  const { protocol, ip, port, from, to, page, size, sesion } = route.useSearch()
   const navigate = route.useNavigate()
   const query = useSessions({
     protocol,
     ip,
     port,
+    from,
+    to,
     limit: size,
     offset: (page - 1) * size,
   })
@@ -83,6 +130,13 @@ function SesionesContent() {
           onKeyDown={onEnter('protocol')}
         />
       </div>
+      {(from !== undefined || to !== undefined) && (
+        <TimeFilter
+          from={from}
+          to={to}
+          onRemove={() => set({ from: undefined, to: undefined, page: 1 })}
+        />
+      )}
       <QueryBoundary
         query={query}
         isEmpty={(d) => d.items.length === 0}
@@ -119,10 +173,30 @@ function SesionesContent() {
                       </TableCell>
                       <TableCell>
                         <ProtocolBadge protocol={s.protocol} />
+                        {s.quic && (
+                          <span className='ms-1 text-xs whitespace-nowrap'>
+                            QUIC v{s.quic.version}
+                          </span>
+                        )}
+                        {s.doh && (
+                          <span className='block text-xs text-muted-foreground'>
+                            {dohLabel(s.doh)}
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell className='font-mono text-xs'>
                         {formatEndpoint(s.src_ip, s.src_port)} →{' '}
                         {formatEndpoint(s.dst_ip, s.dst_port)}
+                        {s.src_geo && (
+                          <span className='block max-w-64 font-sans break-words whitespace-normal text-muted-foreground'>
+                            Origen: {geoText(s.src_geo)}
+                          </span>
+                        )}
+                        {s.dst_geo && (
+                          <span className='block max-w-64 font-sans break-words whitespace-normal text-muted-foreground'>
+                            Destino: {geoText(s.dst_geo)}
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell>{s.packets}</TableCell>
                       <TableCell>{formatBytes(s.bytes)}</TableCell>
@@ -134,6 +208,7 @@ function SesionesContent() {
                 </TableBody>
               </Table>
             </div>
+            {data.items.some((s) => s.src_geo || s.dst_geo) && <GeoNotes />}
             <div className='flex items-center justify-between text-sm'>
               <span className='text-muted-foreground'>
                 {data.total.toLocaleString('es-AR')} sesiones · página {page}

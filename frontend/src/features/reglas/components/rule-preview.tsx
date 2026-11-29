@@ -1,5 +1,5 @@
-import { AlertTriangle, Info } from 'lucide-react'
 import { type z } from 'zod'
+import { AlertTriangle, Info } from 'lucide-react'
 import { type rulePreviewSchema } from '@/lib/api/schemas'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -12,8 +12,7 @@ const PLACEHOLDER = '# Completá el formulario para generar el YAML.'
 function sampleLine(a: Record<string, unknown>): string {
   const ev = (a.evidence ?? {}) as Record<string, unknown>
   const events = ev.events != null ? `${ev.events} eventos` : 'coincide'
-  const window =
-    ev.window_seconds != null ? ` en ${ev.window_seconds} s` : ''
+  const window = ev.window_seconds != null ? ` en ${ev.window_seconds} s` : ''
   return `${String(a.src_ip ?? '?')} → ${String(a.dst_ip ?? '?')}: ${events}${window}`
 }
 
@@ -85,8 +84,8 @@ export function RulePreview({ preview, loading, error, incomplete }: Props) {
           <Alert variant='destructive'>
             <AlertTriangle />
             <AlertDescription>
-              Ya existe una regla con el id <code>{preview.id}</code>: cambiá
-              el nombre o el id para poder guardarla.
+              Ya existe una regla con el id <code>{preview.id}</code>: cambiá el
+              nombre o el id para poder guardarla.
             </AlertDescription>
           </Alert>
         )}

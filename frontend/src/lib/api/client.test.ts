@@ -108,7 +108,7 @@ describe('request y errores', () => {
     const detail =
       'la ruta está fuera de las carpetas permitidas (Descargas, Documentos)'
     fetchMock.mockImplementationOnce(async () => reply(403, { detail }))
-    const forbidden = await api.analyze('C:\\x.pcap').catch((e) => e)
+    const forbidden = await api.startAnalyzeJob('C:\\x.pcap').catch((e) => e)
     expect(forbidden.isForbidden).toBe(true)
     expect(forbidden.message).toBe(detail)
     fetchMock.mockImplementationOnce(async () =>
@@ -212,8 +212,8 @@ describe('token en cada pedido', () => {
 
   it('con cuerpo suma Content-Type y mantiene el token', async () => {
     setToken('secreto')
-    respondWith(fixtures.capture)
-    await api.analyze('C:\\caps\\a.pcap')
+    respondWith({ job_id: 'j1' })
+    await api.startAnalyzeJob('C:\\caps\\a.pcap')
     expect(last()[1].headers).toEqual({
       'Content-Type': 'application/json',
       'X-Tracewell-Token': 'secreto',
@@ -230,14 +230,22 @@ describe('token en cada pedido', () => {
 describe('métodos, URLs y cuerpos', () => {
   beforeEach(() => respondWith({}))
 
-  it('analyze: POST /api/analyze con {path} y Content-Type', async () => {
-    const [url, opts] = await call(api.analyze('C:\\caps\\a.pcap'))
-    expect(url).toBe('/api/analyze')
+  it('startAnalyzeJob: POST /api/analyze/jobs con {path} y Content-Type', async () => {
+    const [url, opts] = await call(api.startAnalyzeJob('C:\\caps\\a.pcap'))
+    expect(url).toBe('/api/analyze/jobs')
     expect(opts.method).toBe('POST')
     expect(JSON.parse(opts.body as string)).toEqual({
       path: 'C:\\caps\\a.pcap',
     })
     expect(opts.headers).toEqual({ 'Content-Type': 'application/json' })
+  })
+  it.each([
+    ['analyzeJob', 'GET', () => api.analyzeJob('a/1')],
+    ['cancelAnalyzeJob', 'DELETE', () => api.cancelAnalyzeJob('a/1')],
+  ])('%s: %s sobre el trabajo, con el id escapado', async (_n, method, run) => {
+    const [url, opts] = await call(run())
+    expect(url).toBe('/api/analyze/jobs/a%2F1')
+    expect(opts.method).toBe(method)
   })
   it('demo: POST sin cuerpo', async () => {
     const [url, opts] = await call(api.demo())

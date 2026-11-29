@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import { useShortcuts } from '@/hooks/use-shortcuts'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { geoText, GeoNotes } from '@/components/geo'
 import { DataGrid } from './data-grid'
 import { hostName, hostType, kindLabel, SOURCE_NOTE } from './labels'
 import { NativeSelect } from './native-select'
@@ -20,6 +21,7 @@ const searchText = (h: Host) =>
     h.owner,
     h.note,
     h.mac,
+    h.geo && geoText(h.geo),
     hostType(h),
     ...h.roles,
     ...h.protocols,
@@ -51,6 +53,8 @@ export function HostsTable({
     [hosts, kind, onlyAlerts]
   )
 
+  const hasGeo = hosts.some((h) => h.geo)
+
   const columns = useMemo<ColumnDef<Host, unknown>[]>(
     () => [
       {
@@ -76,7 +80,10 @@ export function HostsTable({
           <div className='space-y-1'>
             <span>{hostType(row.original)}</span>
             {row.original.roles.length > 0 && (
-              <ul className='flex flex-wrap gap-1' aria-label='Perfil del equipo'>
+              <ul
+                className='flex flex-wrap gap-1'
+                aria-label='Perfil del equipo'
+              >
                 {row.original.roles.map((r) => (
                   <li key={r}>
                     <Badge variant='secondary'>{r}</Badge>
@@ -93,10 +100,14 @@ export function HostsTable({
         header: 'Nombre',
         cell: ({ row }) => {
           const nm = hostName(row.original)
-          if (!nm.source) return <span className='text-muted-foreground'>—</span>
+          if (!nm.source)
+            return <span className='text-muted-foreground'>—</span>
           return (
             <span
-              className={cn('font-mono', nm.source !== 'captura' && 'text-muted-foreground')}
+              className={cn(
+                'font-mono',
+                nm.source !== 'captura' && 'text-muted-foreground'
+              )}
               title={SOURCE_NOTE[nm.source]}
             >
               {nm.text}
@@ -104,6 +115,23 @@ export function HostsTable({
           )
         },
       },
+      ...(hasGeo
+        ? [
+            {
+              id: 'geo',
+              accessorFn: (h: Host) => (h.geo ? geoText(h.geo) : ''),
+              header: 'País y red (ASN)',
+              cell: ({ row }) =>
+                row.original.geo ? (
+                  <span className='block w-48 break-words whitespace-normal'>
+                    {geoText(row.original.geo)}
+                  </span>
+                ) : (
+                  <span className='text-muted-foreground'>sin dato</span>
+                ),
+            } satisfies ColumnDef<Host, unknown>,
+          ]
+        : []),
       {
         accessorKey: 'sessions',
         header: 'Sesiones',
@@ -138,7 +166,9 @@ export function HostsTable({
             <span className='text-muted-foreground'>—</span>
           ) : (
             <span className='font-mono text-xs'>
-              {row.original.services.map((s) => `${s.protocol}/${s.port}`).join(' ')}
+              {row.original.services
+                .map((s) => `${s.protocol}/${s.port}`)
+                .join(' ')}
             </span>
           ),
       },
@@ -171,44 +201,47 @@ export function HostsTable({
         },
       },
     ],
-    [onOpen]
+    [onOpen, hasGeo]
   )
 
   return (
-    <DataGrid
-      data={data}
-      columns={columns}
-      label='Equipos'
-      searchText={searchText}
-      searchRef={searchRef}
-      searchPlaceholder='Buscar IP, nombre, MAC, servicio… (/)'
-      emptyText='Ningún equipo coincide con el filtro.'
-      rowClassName={(h) => (h.ioc.length > 0 ? 'bg-sev-high/5' : undefined)}
-      toolbar={
-        <>
-          <NativeSelect
-            label='Tipo'
-            value={kind}
-            onChange={(e) => setKind(e.target.value)}
-          >
-            <option value=''>Todos</option>
-            {kinds.map((k) => (
-              <option key={k} value={k}>
-                {kindLabel(k)}
-              </option>
-            ))}
-          </NativeSelect>
-          <label className='flex items-center gap-2 text-sm'>
-            <input
-              type='checkbox'
-              checked={onlyAlerts}
-              onChange={(e) => setOnlyAlerts(e.target.checked)}
-              className='size-4 accent-primary'
-            />
-            Solo con alertas
-          </label>
-        </>
-      }
-    />
+    <div className='space-y-2'>
+      <DataGrid
+        data={data}
+        columns={columns}
+        label='Equipos'
+        searchText={searchText}
+        searchRef={searchRef}
+        searchPlaceholder='Buscar IP, nombre, MAC, servicio… (/)'
+        emptyText='Ningún equipo coincide con el filtro.'
+        rowClassName={(h) => (h.ioc.length > 0 ? 'bg-sev-high/5' : undefined)}
+        toolbar={
+          <>
+            <NativeSelect
+              label='Tipo'
+              value={kind}
+              onChange={(e) => setKind(e.target.value)}
+            >
+              <option value=''>Todos</option>
+              {kinds.map((k) => (
+                <option key={k} value={k}>
+                  {kindLabel(k)}
+                </option>
+              ))}
+            </NativeSelect>
+            <label className='flex items-center gap-2 text-sm'>
+              <input
+                type='checkbox'
+                checked={onlyAlerts}
+                onChange={(e) => setOnlyAlerts(e.target.checked)}
+                className='size-4 accent-primary'
+              />
+              Solo con alertas
+            </label>
+          </>
+        }
+      />
+      {hasGeo && <GeoNotes />}
+    </div>
   )
 }

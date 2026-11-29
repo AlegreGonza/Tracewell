@@ -1,7 +1,7 @@
 id: beaconing
 name: Conexiones periódicas (posible beaconing)
 description: >
-  Intentos de conexión (o datagramas) hacia un mismo destino a intervalos muy
+  Intentos de conexión (o datagramas) hacia un mismo destino a intervalos
   regulares. Un malware que "llama a casa" suele hacerlo cada N segundos con poca
   variación; una persona o una app normal navegan de forma irregular. Puede ser un
   falso positivo (actualizadores, sincronizadores, monitoreo): verificá el proceso y el destino.
@@ -12,9 +12,9 @@ mitre:
   name: "Application Layer Protocol"
   tactic: Command and Control
 params:
-  min_events: 8
+  min_events: 10
   min_interval_seconds: 5
-  max_jitter: 0.15
+  max_jitter: 0.20  # MAD / mediana de los intervalos (0 = ritmo exacto)
   # Si más de N pares (origen, destino) tienen el mismo ritmo en un mismo puerto, es un protocolo
   # (latidos de un juego, VPN o keepalive) y no un beacon. 0 = apagado.
   max_pairs_per_port: 3

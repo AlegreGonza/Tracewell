@@ -116,7 +116,7 @@ def test_clear_analysis_directo_reinicia_el_estado(tmp_path):
     owned.mkdir()
     (owned / "live.pcap").write_bytes(b"x")
     st = SimpleNamespace(lock=threading.RLock(), analysis=object(), owned_dir=owned, processes=object(), notes={1: {"note": "a"}},
-                         iocs="se-queda")
+                         iocs="se-queda", job=None, turns=iter(range(1, 9)))
     ctx = SimpleNamespace(state=st)
     state_mod.clear_analysis(ctx)
     assert (st.analysis, st.owned_dir, st.processes, st.notes) == (None, None, None, {})
@@ -128,7 +128,7 @@ def test_clear_analysis_directo_reinicia_el_estado(tmp_path):
 def test_clear_analysis_con_carpeta_ya_borrada_no_falla(tmp_path):
     from types import SimpleNamespace
     import threading
-    st = SimpleNamespace(lock=threading.RLock(), analysis=None, owned_dir=tmp_path / "no-existe", processes=None, notes={})
+    st = SimpleNamespace(lock=threading.RLock(), analysis=None, owned_dir=tmp_path / "no-existe", processes=None, notes={}, job=None, turns=iter([1]))
     state_mod.clear_analysis(SimpleNamespace(state=st))
     assert st.owned_dir is None
 

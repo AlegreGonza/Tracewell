@@ -23,8 +23,11 @@ from backend.domain.rules.paths import default_user_rules_dir
 from backend.domain.support.monitor import monitor
 
 from .routes import analysis as routes_analysis
+from .routes import artifacts as routes_artifacts
 from .routes import downloads as routes_downloads
+from .routes import enrichment as routes_enrichment
 from .routes import insights as routes_insights
+from .routes import jobs as routes_jobs
 from .routes import live as routes_live
 from .routes import rules as routes_rules
 from .routes import support as routes_support
@@ -32,6 +35,7 @@ from .routes import system as routes_system
 from .routes import triage as routes_triage
 from .errors import register_error_handlers
 from .security import LOCAL_HOSTS, TicketStore, install_local_only, install_security_headers, make_token_check
+from backend.controllers.jobs import stop_jobs
 from backend.controllers.state import VERSION, Ctx, _rmtree, _State
 
 logger = logging.getLogger("tracewell")
@@ -44,6 +48,7 @@ __all__ = ["ROOT", "VERSION", "LOCAL_HOSTS", "create_app", "analyze"]
 def _shutdown(state: _State) -> None:
     """Al cerrar: detiene una captura en curso (y su muestreo de procesos) y borra lo temporal que creamos."""
     try:
+        stop_jobs(state)  # primero: un trabajo no debe publicar su resultado durante el cierre
         _stop_live(state.live)
     finally:
         monitor.stop()  # el monitoreo de cortes es un hilo de fondo
@@ -141,7 +146,7 @@ def create_app(
         make_source=source_factory or make_source,
         interface_lister=interface_lister,
         # Se resuelve al llamar (no al crear)
-        analyze=lambda path, rls: analyze(path, rls),
+        analyze=lambda path, rls, *progress: analyze(path, rls, *progress),
         make_sampler=sampler_factory,
         rules_dir=user_dir,
         allowed_dirs=resolve_allowed_dirs(
@@ -152,11 +157,14 @@ def create_app(
     install_security_headers(app)  # al final: envuelve también los rechazos de Host/Origin
     register_error_handlers(app)
     app.include_router(routes_analysis.router)
+    app.include_router(routes_artifacts.router)
+    app.include_router(routes_jobs.router)
     app.include_router(routes_downloads.router)
     app.include_router(routes_live.router)
     app.include_router(routes_triage.router)
     app.include_router(routes_insights.router)
     app.include_router(routes_rules.router)
+    app.include_router(routes_enrichment.router)
     app.include_router(routes_system.router)
     app.include_router(routes_support.router)
     _mount_frontend(app, frontend_dir)

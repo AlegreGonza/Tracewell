@@ -7,7 +7,7 @@ import yaml
 
 from backend.domain.rules import builder
 from backend.domain.rules.builder import EXAMPLE, RuleExists, RuleForm
-from backend.domain.rules.engine import RuleError, load_rules
+from backend.domain.rules.engine import Rule, RuleError, load_rules
 from backend.domain.rules.tests.test_brute_force import ATTACKER, VICTIM, attempts, write_pcap
 from backend.domain.pcap.reader import iter_packets
 from backend.domain.sessions.grouper import group_packets
@@ -152,3 +152,11 @@ def test_entradas_hostiles_se_rechazan_o_viajan_como_dato(over):
         return
     text = builder.render_yaml(data)
     assert yaml.safe_load(text) == data and "!!" not in text.replace(over.get("description", ""), "")
+
+
+def test_resumen_regla_sin_mitre_devuelve_null():
+    rule = Rule("r", "n", "d", "low", "threshold", "", "", "", {})
+
+    [item] = builder.summarize([rule])
+
+    assert (item["mitre_technique"], item["mitre_name"], item["mitre_tactic"]) == (None, None, None)

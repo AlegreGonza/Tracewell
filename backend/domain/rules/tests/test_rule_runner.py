@@ -33,4 +33,4 @@ def test_runner_igual_a_evaluate():
 
 def test_runner_valida_el_linktype():
     with pytest.raises(UnsupportedLinktype):
-        RuleRunner([], linktype=113)
+        RuleRunner([], linktype=105)

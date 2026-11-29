@@ -10,7 +10,11 @@ type Step = {
   link?: { label: string; props: Pick<LinkProps, 'to' | 'search'> }
 }
 
-const sesionesDe = (ip: string): LinkProps['search'] => ({ ip, page: 1, size: 50 })
+const sesionesDe = (ip: string): LinkProps['search'] => ({
+  ip,
+  page: 1,
+  size: 50,
+})
 
 // Los pasos del caso de la demo (samples/demo.pcap).
 const STEPS: Step[] = [
@@ -20,8 +24,11 @@ const STEPS: Step[] = [
   },
   {
     title: 'Alertas: ¿qué encontró Tracewell?',
-    text: 'Hay 3 alertas. Abrí «Escaneo de puertos»: la IP 192.168.1.66 mandó un SYN a 25 puertos de 192.168.1.5 en una fracción de segundo. Es alguien «tocando todas las puertas» para ver cuáles están abiertas. En el mapa ATT&CK se ilumina la táctica Discovery.',
-    link: { label: 'Ir a las alertas', props: { to: '/capturas/alertas', search: {} } },
+    text: 'Hay 3 alertas. Abrí «Escaneo de puertos»: la IP 192.168.1.66 mandó un SYN a 25 puertos de 192.168.1.5 en una fracción de segundo. Es alguien «tocando todas las puertas» para ver cuáles están abiertas. En el mapa ATT&CK, la columna Exploración (Discovery) muestra una técnica activa.',
+    link: {
+      label: 'Ir a las alertas',
+      props: { to: '/capturas/alertas', search: {} },
+    },
   },
   {
     title: 'Mirá un escaneo en la tabla de sesiones',

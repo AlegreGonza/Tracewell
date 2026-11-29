@@ -16,7 +16,12 @@ function meterLevel(p: number, goodHigh: boolean): 'ok' | 'mid' | 'high' {
 const FILL = { ok: 'bg-chart-2', mid: 'bg-sev-medium', high: 'bg-sev-critical' }
 
 /** Barra con el porcentaje en texto (el color solo refuerza: el número siempre está). */
-export function Meter({ label, percent, detail, goodHigh = false }: MeterProps) {
+export function Meter({
+  label,
+  percent,
+  detail,
+  goodHigh = false,
+}: MeterProps) {
   const known = typeof percent === 'number' && Number.isFinite(percent)
   const p = known ? Math.max(0, Math.min(100, percent)) : 0
   const level = meterLevel(p, goodHigh)

@@ -7,7 +7,9 @@ describe('Panorama', () => {
   it('muestra resumen, riesgo, protocolos y actividad', async () => {
     await renderRoute('/capturas/panorama', { capture: true })
     expect(await screen.findByText('Puntaje de riesgo')).toBeInTheDocument()
-    expect(await screen.findByText('Distribución por protocolo')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Distribución por protocolo')
+    ).toBeInTheDocument()
     expect(await screen.findByText('TCP')).toBeInTheDocument()
     expect(await screen.findByText('Tráfico en el tiempo')).toBeInTheDocument()
     expect(

@@ -13,6 +13,7 @@ No modifica código de producción.
 | `manifiesto_sintetico.yaml` | Verdad terreno del corpus sintético (lo escribe el generador). |
 | `resultados.md` | Último resultado sobre el corpus sintético, marcado como tal. |
 | `volumen.py` | CLI para un pcap SIN etiquetas (por ejemplo MAWI): alertas por minuto, por regla y por origen. Sirve como guardia de ruido: `python validacion\volumen.py captura.pcap`. |
+| `benchmark.py` | CLI: tiempo, memoria pico y huella de la salida del análisis sobre tráfico sintético (ver «Benchmark de rendimiento»). |
 | `tests/` | Tests del arnés (`python -m pytest -q -p no:cacheprovider validacion`). |
 | `corpus/` | Pcaps generados (~30 MB, ignorados por git: se regeneran). |
 
@@ -43,6 +44,33 @@ python validacion\validar.py validacion\manifiesto_sintetico.yaml
 # Opciones: --reglas <carpeta> --salida informe.md --titulo "..." --nota "..."
 #           --etiqueta benigno|positivo|evasion|dificil   --omitir-faltantes
 ```
+
+## Benchmark de rendimiento
+
+```powershell
+.venv\Scripts\python.exe validacion\benchmark.py                      # 300.000 paquetes, 3 corridas, dos escenarios
+.venv\Scripts\python.exe validacion\benchmark.py --paquetes 3000 --corridas 1 --escenario pocos_flujos
+.venv\Scripts\python.exe validacion\benchmark.py --perfil             # agrega cProfile (25 funciones, acumulado)
+.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider validacion/tests/test_benchmark.py
+```
+
+- **Tráfico:** semilla fija; flujos de fondo 30 % HTTP, 30 % TLS (ClientHello con SNI), 20 % DNS y 20 % UDP,
+  con datos de 64 a 1300 bytes, hasta 200 flujos intercalados. `pocos_flujos` usa un flujo cada 600 paquetes y
+  `muchos_flujos` uno cada 6 (500 y 50.000 con 300.000 paquetes). Se mezclan seis casos de `generar_corpus.py`
+  para que haya alertas. El total es exactamente `--paquetes` (mínimo: esos casos más 6).
+- **Qué mide:** `analyzer.analyze`, la función que usa la API, con las reglas de `rules/` y con la lista vacía.
+  No incluye HTTP, el resumen de la respuesta ni la carga de reglas. Cada corrida es un proceso nuevo.
+- **Memoria:** pico residente del proceso entero (Windows: peak working set; Linux: `VmHWM`; otros sistemas
+  no están soportados). La columna «MB antes de analizar» es el pico previo (intérprete, imports y reglas).
+- **Huella:** SHA-256 de datos de la captura, sesiones y contadores, alertas (en orden), nombres, DNS y línea de
+  tiempo; sin rutas ni cachés. En la tabla van los primeros 16 caracteres. Si dos corridas difieren dice
+  `INESTABLE` y el programa sale con código 1. Para validar una optimización: mismos `--paquetes` y escenario,
+  antes y después, y la huella (con y sin reglas) no debe cambiar. Cambiar el generador, las reglas o agregar
+  campos a la salida también la cambia. No cubre lo que se calcula después a pedido (conversaciones, paquetes).
+- **Perfil:** es una corrida aparte; no entra en los tiempos, porque cProfile los infla.
+- El pcap se crea en el directorio temporal del sistema y se borra al terminar (con 300.000 paquetes ocupa
+  del orden de 100 MB). Si se mata el proceso a la fuerza puede quedar una carpeta `tracewell-bench-*`.
+- Los tiempos solo son comparables en la misma máquina y sin otra carga.
 
 ## Formato del manifiesto
 
@@ -87,12 +115,12 @@ dañan a quien los abre o los interpreta.
 
 ## Corpus sintético: qué es y qué NO es
 
-`generar_corpus.py` crea 33 pcaps con `dpkt` y `random.Random(f"{semilla}:{id}")` (semilla 20260101):
+`generar_corpus.py` crea 38 pcaps con `dpkt` y `random.Random(f"{semilla}:{id}")` (semilla 20260101):
 salida byte a byte repetible. Reutiliza los constructores de paquetes de `samples/generate_demo.py`.
 
-- 18 positivos (al menos uno por regla; 5 son **evasiones** realistas: escaneo lento, SSH lento,
+- 21 positivos (6 son **evasiones** realistas: escaneo lento, SSH lento, SSH en otro puerto,
   jitter, túnel DNS con etiquetas cortas y FTP en puerto no estándar).
-- 15 benignos, 11 de ellos "difíciles": pico de visitas, script de administración por SSH,
+- 17 benignos, 13 de ellos "difíciles": pico de visitas, script de administración por SSH,
   inicio de sesión de dominio, copia de seguridad a la nube, monitoreo periódico, NTP/mDNS, etc.
 - 3 pcaps de ~10 MB (subidas grandes): `--sin-grandes` los omite; el manifiesto los lista igual,
   usá `--omitir-faltantes` para saltarlos.

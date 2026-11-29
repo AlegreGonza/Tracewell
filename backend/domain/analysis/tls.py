@@ -1,4 +1,5 @@
 """TLS sin descifrar: la huella JA4 del cliente, la versión negociada y el certificado del servidor."""
+# JA4 (TLS Client Fingerprinting): Copyright (c) 2026 FoxIO. BSD 3-Clause, ver LICENSE-JA4.
 from __future__ import annotations
 
 import hashlib
@@ -142,7 +143,7 @@ def ja4(hello: ClientHello) -> str:
     ext_part = ",".join(f"{k:04x}" for k in sorted(k for k in kinds if k not in (EXT_SNI, EXT_ALPN)))
     sig = next((d for k, d in exts if k == EXT_SIGALGS), b"")
     algs = [_u16(sig, i) or 0 for i in range(2, 2 + (_u16(sig, 0) or 0), 2)] if len(sig) >= 2 else []
-    algs_part = ",".join(f"{s:04x}" for s in algs)
+    algs_part = ",".join(f"{s:04x}" for s in algs if not _is_grease(s))
     c = _sha12(ext_part + ("_" + algs_part if algs_part else "") if ext_part else "")
     return f"{a}_{b}_{c}"
 

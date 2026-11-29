@@ -31,6 +31,7 @@ def build_pcap(packets: Iterable[Packet], linktype: int = ETHERNET) -> PcapFile:
         if count >= MAX_PACKETS or buf.tell() + len(pkt.data) > MAX_BYTES:
             truncated = True
             break
-        writer.writepkt(pkt.data, ts=pkt.ts)
+        # pcap clásico: segundos en 32 bits; un tiempo que no entra (pcapng dañado) va como 0
+        writer.writepkt(pkt.data, ts=pkt.ts if 0 <= pkt.ts < 2**32 else 0)
         count += 1
     return PcapFile(buf.getvalue(), count, truncated)

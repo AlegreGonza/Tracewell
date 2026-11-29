@@ -1,7 +1,7 @@
 // Consultas de «Soporte · Sistema». Los esquemas de lib/api/schemas.ts dan las pistas (hints)
 // como texto, pero el backend manda { code, text }: acá se corrigen sin tocar lo compartido.
-import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
+import { useQuery } from '@tanstack/react-query'
 import { buildQuery, request } from '@/lib/api/client'
 import {
   connectionsSchema,

@@ -1,10 +1,8 @@
-import { Link } from '@tanstack/react-router'
 import { type z } from 'zod'
-import { type httpOverviewItemSchema } from '@/lib/api/schemas'
+import { Link } from '@tanstack/react-router'
 import { useHttpOverview } from '@/lib/api/queries'
+import { type httpOverviewItemSchema } from '@/lib/api/schemas'
 import { formatBytes } from '@/lib/format'
-import { HelpTip } from '@/components/help-tip'
-import { QueryBoundary } from '@/components/query-boundary'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -15,6 +13,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { DohHint } from '@/components/encrypted'
+import { HelpTip } from '@/components/help-tip'
+import { QueryBoundary } from '@/components/query-boundary'
 
 type Item = z.infer<typeof httpOverviewItemSchema>
 
@@ -24,14 +25,18 @@ const NUM = 'text-end tabular-nums'
 function httpNotes(ex: Item): string[] {
   const notes: string[] = []
   if (ex.sensitive_fields.length)
-    notes.push(`Envía un campo de contraseña SIN cifrar: ${ex.sensitive_fields.join(', ')}`)
+    notes.push(
+      `Envía un campo de contraseña SIN cifrar: ${ex.sensitive_fields.join(', ')}`
+    )
   if (ex.auth) notes.push(`Autenticación ${ex.auth} sin cifrar`)
   if (ex.location) notes.push(`Redirige a ${ex.location}`)
-  if (ex.complete === false) notes.push('Incompleto: faltan bytes en la captura')
+  if (ex.complete === false)
+    notes.push('Incompleto: faltan bytes en la captura')
   return notes
 }
 
-const hasCredentials = (ex: Item) => ex.sensitive_fields.length > 0 || Boolean(ex.auth)
+const hasCredentials = (ex: Item) =>
+  ex.sensitive_fields.length > 0 || Boolean(ex.auth)
 
 function ipOf(ex: Item) {
   if (ex.src_ip) return ex.src_ip
@@ -42,7 +47,10 @@ function ipOf(ex: Item) {
 function FileNote({ file }: { file: NonNullable<Item['file']> }) {
   const hash = (file.sha256 ?? '').slice(0, 16)
   return (
-    <Badge variant={file.risky ? 'destructive' : 'outline'} className='whitespace-normal'>
+    <Badge
+      variant={file.risky ? 'destructive' : 'outline'}
+      className='whitespace-normal'
+    >
       Archivo {file.name}: {file.kind} · SHA-256 {hash}…
     </Badge>
   )
@@ -77,11 +85,16 @@ function Row({ ex }: { ex: Item }) {
       <TableCell>
         <div className='flex flex-col items-start gap-1'>
           {httpNotes(ex).map((note) => (
-            <Badge key={note} variant='outline' className='break-all whitespace-normal'>
+            <Badge
+              key={note}
+              variant='outline'
+              className='break-all whitespace-normal'
+            >
               {note}
             </Badge>
           ))}
           {ex.file && <FileNote file={ex.file} />}
+          {ex.doh && <DohHint doh={ex.doh} />}
         </div>
       </TableCell>
     </TableRow>
@@ -120,8 +133,8 @@ export function HttpTab() {
             {data.capped && (
               <Alert role='note'>
                 <AlertDescription>
-                  Se muestran solo las primeras: la captura tiene más HTTP del que se
-                  lee de una vez.
+                  Se muestran solo las primeras: la captura tiene más HTTP del
+                  que se lee de una vez.
                 </AlertDescription>
               </Alert>
             )}

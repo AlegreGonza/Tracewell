@@ -2,21 +2,18 @@ import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useCaseTimeline } from '@/lib/api/queries'
 import { formatTime, severityLabel } from '@/lib/format'
-import { RequireCapture } from '@/components/empty-capture'
-import { Page } from '@/components/page'
-import { QueryBoundary } from '@/components/query-boundary'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-
-// Etiqueta en texto (nunca solo color) de cada tipo de hecho.
-const KIND_LABEL: Record<string, string> = {
-  alerta: 'Alerta',
-  dns: 'DNS',
-  ioc: 'IOC',
-  sesion: 'Sesión',
-}
+import { RequireCapture } from '@/components/empty-capture'
+import { EmptyState } from '@/components/empty-state'
+import { Page } from '@/components/page'
+import { QueryBoundary } from '@/components/query-boundary'
+import { SectionNav } from '@/components/section-nav'
+import { EventLink } from './event-link'
+import { KIND_LABEL } from './kinds'
+import { TimelineLanes } from './lanes'
 
 function CronologiaContent() {
   const [text, setText] = useState('')
@@ -65,9 +62,12 @@ function CronologiaContent() {
         query={query}
         isEmpty={(d) => d.items.length === 0}
         empty={
-          <p className='text-sm text-muted-foreground'>
-            No hay hechos para mostrar{host ? ' de ese equipo' : ''}.
-          </p>
+          <EmptyState
+            title={`No hay hechos para mostrar${host ? ' de ese equipo' : ''}.`}
+          >
+            Eso no significa que no haya pasado nada: acá solo entran alertas,
+            DNS sospechoso, sesiones marcadas e IOC.
+          </EmptyState>
         }
       >
         {(data) => (
@@ -76,6 +76,10 @@ function CronologiaContent() {
               {data.total.toLocaleString('es-AR')} hechos
               {data.host ? ` de ${data.host}` : ''}
             </p>
+            <TimelineLanes key={data.host ?? ''} data={data} />
+            <h2 className='text-lg font-semibold'>
+              Los mismos hechos en lista
+            </h2>
             <ol
               aria-label='Hechos del caso en orden cronológico'
               className='divide-y rounded-md border'
@@ -88,8 +92,10 @@ function CronologiaContent() {
                   <time className='font-mono text-xs text-muted-foreground'>
                     {formatTime(e.ts)}
                   </time>
-                  <Badge variant='outline'>{KIND_LABEL[e.kind] ?? e.kind}</Badge>
-                  <span className='min-w-0 flex-1'>
+                  <Badge variant='outline'>
+                    {KIND_LABEL[e.kind] ?? e.kind}
+                  </Badge>
+                  <span className='min-w-0 basis-full wrap-anywhere sm:flex-1 sm:basis-0'>
                     <strong>{e.title}</strong>
                     {e.severity && (
                       <span className='text-muted-foreground'>
@@ -103,7 +109,8 @@ function CronologiaContent() {
                       </span>
                     )}
                   </span>
-                  {e.ips[0] && (
+                  <EventLink event={e} className='text-xs' />
+                  {e.id == null && e.session_id == null && e.ips[0] && (
                     <Link
                       to='/capturas/sesiones'
                       search={{ ip: e.ips[0], page: 1, size: 50 }}
@@ -118,8 +125,10 @@ function CronologiaContent() {
             {data.truncated && (
               <Alert role='note'>
                 <AlertDescription>
-                  Hay más hechos: se muestran los primeros {data.items.length}.
-                  Filtrá por un equipo para ver el resto.
+                  Hay más hechos: se muestran los primeros {data.items.length} y
+                  quedan{' '}
+                  {(data.total - data.items.length).toLocaleString('es-AR')}{' '}
+                  fuera. Filtrá por un equipo para ver el resto.
                 </AlertDescription>
               </Alert>
             )}
@@ -133,6 +142,7 @@ function CronologiaContent() {
 export function Cronologia() {
   return (
     <Page title='Cronología del caso' description='Qué pasó y en qué orden.'>
+      <SectionNav />
       <RequireCapture>
         <CronologiaContent />
       </RequireCapture>

@@ -14,6 +14,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { geoText, GeoNotes } from '@/components/geo'
 import { CopyFilterButton } from './copy-filter'
 import { hostName, hostType, SOURCE_NOTE } from './labels'
 
@@ -96,7 +97,10 @@ export function HostProfile({
             <ScrollArea className='min-h-0 flex-1 px-4'>
               <div className='space-y-4 pb-6'>
                 {host.roles.length > 0 && (
-                  <ul className='flex flex-wrap gap-1' aria-label='Perfil del equipo'>
+                  <ul
+                    className='flex flex-wrap gap-1'
+                    aria-label='Perfil del equipo'
+                  >
                     {host.roles.map((r) => (
                       <li key={r}>
                         <Badge variant='secondary'>{r}</Badge>
@@ -117,6 +121,17 @@ export function HostProfile({
                     <span className='text-muted-foreground'>MAC: </span>
                     <span className='font-mono'>{host.mac}</span>
                   </p>
+                )}
+                {host.geo && (
+                  <div className='space-y-1 text-sm'>
+                    <p className='break-all'>
+                      <span className='text-muted-foreground'>
+                        País y red:{' '}
+                      </span>
+                      <span>{geoText(host.geo)}</span>
+                    </p>
+                    <GeoNotes />
+                  </div>
                 )}
                 {host.protocols.length > 0 && (
                   <p className='text-sm'>
@@ -150,12 +165,15 @@ export function HostProfile({
                     Alertas
                   </h3>
                   {host.alerts === 0 && host.ioc.length === 0 ? (
-                    <p className='text-sm text-muted-foreground'>Sin alertas para este equipo.</p>
+                    <p className='text-sm text-muted-foreground'>
+                      Sin alertas para este equipo.
+                    </p>
                   ) : (
                     <>
                       <p className='text-sm'>
                         {host.alerts} alerta(s)
-                        {host.alert_rules.length > 0 && `: ${host.alert_rules.join(', ')}`}
+                        {host.alert_rules.length > 0 &&
+                          `: ${host.alert_rules.join(', ')}`}
                       </p>
                       {host.ioc.length > 0 && (
                         <p className='text-sm'>

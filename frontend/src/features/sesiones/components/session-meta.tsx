@@ -1,5 +1,5 @@
-import { cn } from '@/lib/utils'
 import { type Session } from '@/lib/api/schemas'
+import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 
 /** `ioc` solo viene en las sesiones que coinciden con un indicador de compromiso. */

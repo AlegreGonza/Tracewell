@@ -35,3 +35,7 @@ IOC en CSV y STIX 2.1: detección de formato, columnas, patrones y los mismos er
 
 Campos explicativos opcionales de las reglas YAML: false_positives, investigation_steps, wireshark_filter.
 
+
+## test_despacho.py
+
+Equivalencia del despacho: con tráfico aleatorio de semilla fija (10 % de tramas truncadas o con bytes cambiados), `RuleRunner` debe dar las mismas alertas, con la misma evidencia y orden, que un bucle que entrega cada paquete a todos los detectores. Usa las reglas incluidas, copias con umbrales bajos (para que salten todos los detectores, cosa que el test exige), copias con `allow_hosts` y `allow_services` y reglas creadas por el usuario. Un detector sin `wants` propio debe recibir todo.

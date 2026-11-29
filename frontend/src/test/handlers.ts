@@ -7,6 +7,7 @@ import { fixtures } from './fixtures'
 /** Estado del backend simulado (se restablece después de cada prueba). */
 export const mockState = {
   loaded: false,
+  jobSource: '',
   notes: new Map<string, { note: string; reviewed: boolean }>(),
 }
 
@@ -44,14 +45,19 @@ export const handlers = [
     mockState.loaded = true
     return HttpResponse.json(fixtures.capture)
   }),
-  http.post('/api/analyze', async ({ request }) => {
+  // Análisis de un archivo como trabajo: el simulado ya terminó en el primer sondeo
+  http.post('/api/analyze/jobs', async ({ request }) => {
     const { path } = (await request.json()) as { path?: string }
     if (!path)
       return apiError(422, [{ loc: ['body', 'path'], msg: 'requerido' }])
+    mockState.jobSource = path.split(/[\\/]/).pop()!
+    return HttpResponse.json({ job_id: 'job-1' }, { status: 202 })
+  }),
+  http.get('/api/analyze/jobs/job-1', () => {
     mockState.loaded = true
     return HttpResponse.json({
-      ...fixtures.capture,
-      source: path.split(/[\\/]/).pop(),
+      ...fixtures.analyzeJob,
+      summary: { ...fixtures.capture, source: mockState.jobSource },
     })
   }),
   captureGet('/api/capture', fixtures.capture),
@@ -62,7 +68,13 @@ export const handlers = [
   captureGet('/api/stats', fixtures.stats),
   captureGet('/api/sessions', fixtures.sessions),
   captureGet('/api/timeline', fixtures.timeline),
+  captureGet('/api/analytics', fixtures.analytics),
+  captureGet('/api/network', fixtures.network),
   captureGet('/api/alerts', fixtures.alerts),
+  captureGet('/api/triage', fixtures.triage),
+  captureGet('/api/artifacts', fixtures.artifacts),
+  captureGet('/api/lateral', fixtures.lateral),
+  captureGet('/api/alerts/:id/beacon', fixtures.beacon),
   captureGet('/api/hosts', fixtures.hosts),
   captureGet('/api/hosts/by-mac', fixtures.hostsByMac),
   captureGet('/api/graph', fixtures.graph),
@@ -102,6 +114,13 @@ export const handlers = [
     HttpResponse.json({ id: 'regla-nueva', custom: true }, { status: 201 })
   ),
   json('/api/iocs', fixtures.iocs),
+  json('/api/ip-database', {
+    loaded: false,
+    source: null,
+    ranges: 0,
+    fields: [],
+    attribution: null,
+  }),
   http.post('/api/iocs', () =>
     HttpResponse.json({
       loaded: true,

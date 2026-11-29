@@ -22,6 +22,15 @@ _OWNER_RANGES: List[Tuple[str, Tuple[str, ...]]] = [
     ("OpenDNS (DNS)", ("208.67.220.0/24", "208.67.222.0/24")),
 ]
 
+# Documentación (RFC 5737 y 3849): `ipaddress` los da por privados y no son de tu red
+_DOC_NETS = tuple(ipaddress.ip_network(n) for n in (
+    "192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24", "2001:db8::/32"))
+
+
+def is_documentation(addr) -> bool:
+    return any(addr.version == net.version and addr in net for net in _DOC_NETS)
+
+
 _NETS: List[Tuple[str, "ipaddress._BaseNetwork"]] = [
     (owner, ipaddress.ip_network(cidr)) for owner, cidrs in _OWNER_RANGES for cidr in cidrs
 ]

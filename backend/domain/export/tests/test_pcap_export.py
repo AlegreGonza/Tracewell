@@ -142,8 +142,8 @@ def test_una_sesion_da_exactamente_sus_paquetes_en_orden(demo):
 
 def test_varias_sesiones_en_orden_de_captura_y_una_sola_pasada(demo, monkeypatch):
     opened = []
-    real = analyzer_mod.iter_packets
-    monkeypatch.setattr(analyzer_mod, "iter_packets", lambda p: opened.append(p) or real(p))
+    real = analyzer_mod.iter_span
+    monkeypatch.setattr(analyzer_mod, "iter_span", lambda *a: opened.append(a) or real(*a))
     sess = [demo.result.sessions[7], demo.result.sessions[5], demo.result.sessions[5]]  # desordenadas y repetidas
     got = list(packets_of_sessions(demo, sess))
     assert len(opened) == 1
@@ -153,14 +153,14 @@ def test_varias_sesiones_en_orden_de_captura_y_una_sola_pasada(demo, monkeypatch
 
 
 def test_sin_sesiones_no_lee_el_archivo(demo, monkeypatch):
-    def boom(path):
+    def boom(*args):
         raise AssertionError("no debia leer el archivo")
-    monkeypatch.setattr(analyzer_mod, "iter_packets", boom)
+    monkeypatch.setattr(analyzer_mod, "iter_span", boom)
     assert list(packets_of_sessions(demo, [])) == []
 
 
 def test_sesiones_sin_clave_se_ignoran(demo, monkeypatch):
-    monkeypatch.setattr(analyzer_mod, "iter_packets", lambda p: (_ for _ in ()).throw(AssertionError("no leer")))
+    monkeypatch.setattr(analyzer_mod, "iter_span", lambda *a: (_ for _ in ()).throw(AssertionError("no leer")))
     assert list(packets_of_sessions(demo, [Session("TCP", "a", 1, "b", 2)])) == []
 
 
@@ -195,3 +195,11 @@ def test_captura_propia_dos_conexiones(tmp_path):
     first = next(s for s in a.result.sessions if s.src_port == 1111)
     got = list(packets_of_sessions(a, [first]))
     assert [p.data for p in got] == [a_frames[0], a_frames[2]]
+
+
+@pytest.mark.parametrize("ts", [-1.0, 2.0**32, 1.8e13, float("inf"), float("nan")])
+def test_build_pcap_tiempo_que_no_entra_en_32_bits_se_escribe_como_cero(ts):
+    out = build_pcap([pk(ts, b"x" * 20)])
+
+    [(written, data)] = list(dpkt.pcap.Reader(io.BytesIO(out.data)))
+    assert (written, data) == (0, b"x" * 20)

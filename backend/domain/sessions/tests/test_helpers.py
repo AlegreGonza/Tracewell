@@ -258,9 +258,9 @@ def test_check_group_args_validos_no_lanza():
 
 
 def test_check_group_args_linktype_no_ethernet():
-    """Un linktype distinto de 1 lanza UnsupportedLinktype."""
+    """Un linktype no soportado lanza UnsupportedLinktype."""
     with pytest.raises(UnsupportedLinktype):
-        _check_group_args(113, 10)
+        _check_group_args(105, 10)
 
 
 @pytest.mark.parametrize("bad", [0, -1, True, 1.5, "10", None])

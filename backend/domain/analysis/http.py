@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import SplitResult, unquote, urlsplit
 
+from backend.domain.protocols.doh import doh_from_http
+
 MAX_MESSAGES = 500  # mensajes que se leen por sentido
 MAX_BODY = 50_000_000  # bytes de cuerpo que se retienen por mensaje
 MAX_HEAD = 65_536  # bytes máximos de la cabecera de un mensaje (línea + cabeceras)
@@ -220,6 +222,9 @@ def _exchange(index: int, req: Optional[_Msg], resp: Optional[_Msg]) -> Dict[str
                   location=resp.headers.get("location", "")[:300] or None, server=resp.headers.get("server", "")[:100] or None,
                   encoding=resp.headers.get("content-encoding"))
     ex["file"] = _file_of(ex, req, resp)
+    hint = doh_from_http(target, req.headers.get("content-type", ""), req.headers.get("accept", "")) if req else None
+    if hint is not None:
+        ex["doh"] = hint._asdict()  # solo aparece cuando hay indicio
     return ex
 
 

@@ -1,6 +1,6 @@
+import { renderRoute } from '@/test/render'
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { renderRoute } from '@/test/render'
 
 describe('Soporte · Sistema', () => {
   it('el resumen muestra los medidores sin necesitar captura', async () => {

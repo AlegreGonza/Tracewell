@@ -1,5 +1,4 @@
 import { type ReactNode } from 'react'
-import { HelpTip } from '@/components/help-tip'
 import {
   Card,
   CardAction,
@@ -8,6 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { HelpTip } from '@/components/help-tip'
 
 type Props = {
   title: string
@@ -19,7 +19,13 @@ type Props = {
 }
 
 /** Tarjeta de una sección de soporte: título, ayuda, resumen y acciones. */
-export function SectionCard({ title, topic, summary, actions, children }: Props) {
+export function SectionCard({
+  title,
+  topic,
+  summary,
+  actions,
+  children,
+}: Props) {
   return (
     <Card>
       <CardHeader>
@@ -56,7 +62,9 @@ export function Fact({
   return (
     <div className='min-w-0'>
       <dt className='text-xs text-muted-foreground'>{label}</dt>
-      <dd className={mono ? 'font-mono text-sm break-all' : 'text-sm break-words'}>
+      <dd
+        className={mono ? 'font-mono text-sm break-all' : 'text-sm break-words'}
+      >
         {children}
       </dd>
     </div>

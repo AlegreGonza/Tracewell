@@ -1,8 +1,8 @@
 import { type Alert } from '@/lib/api/schemas'
 import { SEVERITY_ORDER } from '@/lib/severity'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { HelpTip } from '@/components/help-tip'
 import { SeverityBadge } from '@/components/severity-badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { RISK_WEIGHT, riskLevel, riskScore } from './risk'
 
 // Medio círculo: el arco de color llega hasta el puntaje (0-100).
@@ -59,15 +59,12 @@ export function RiskCard({ alerts }: { alerts: Alert[] }) {
         </div>
         <ul
           aria-label='Por qué este puntaje'
-          className='min-w-0 flex-1 space-y-1'
+          className='min-w-0 flex-1 basis-56 space-y-1'
         >
-          {top.map((a, i) => (
-            <li
-              key={`${a.rule_id}-${i}`}
-              className='flex items-center gap-2 text-sm'
-            >
+          {top.map((a) => (
+            <li key={a.id} className='flex items-center gap-2 text-sm'>
               <SeverityBadge severity={a.severity} />
-              <span className='truncate'>{a.name}</span>
+              <span className='min-w-0 break-words'>{a.name}</span>
               <span className='ms-auto font-mono text-xs text-muted-foreground'>
                 +{RISK_WEIGHT[a.severity] ?? 5}
               </span>

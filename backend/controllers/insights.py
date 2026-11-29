@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from backend.controllers.state import Ctx, current
 from backend.controllers.triage import _ioc_by_session
+from backend.domain.analysis.beacon import NoConversations, UnusableAlert, analyze_beacon
 from backend.domain.analysis.case_timeline import build_case_timeline
 from backend.domain.analysis.hosts import build_hosts, build_mac_groups
 from backend.domain.analysis.remote_access import UnknownService, remote_access
@@ -49,6 +50,19 @@ def _case_timeline(ctx: Ctx, host, limit: int):
             dict(ctx.state.notes), _ioc_by_session(ctx, a), host, limit,
         )
     except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+
+
+def _beacon(ctx: Ctx, alert_id: int):
+    """Ritmo de una alerta de beaconing; 404 sin alerta o conversaciones, 422 si no sirve."""
+    a = current(ctx)
+    if not 0 <= alert_id < len(a.alerts):
+        raise HTTPException(404, "la alerta no existe")
+    try:
+        return analyze_beacon(a, a.alerts[alert_id])
+    except NoConversations as exc:
+        raise HTTPException(404, str(exc)) from None
+    except UnusableAlert as exc:
         raise HTTPException(422, str(exc)) from None
 
 

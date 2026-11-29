@@ -1,7 +1,7 @@
 import { type Stats } from '@/lib/api/schemas'
 import { formatBytes, percent } from '@/lib/format'
-import { HelpTip } from '@/components/help-tip'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { HelpTip } from '@/components/help-tip'
 
 const COLORS = ['--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5']
 
